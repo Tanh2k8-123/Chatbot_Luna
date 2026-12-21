@@ -1,0 +1,6 @@
+{
+  "price_vnd": {"mode": "refresh_per_turn", "if_refresh_fails": null},
+  "stock_status": {"mode": "no_source", "default": "unknown"},
+  "policies": {"mode": "approved_web_only"},
+  "contact": {"mode": "disabled"}
+}

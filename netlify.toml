@@ -1,0 +1,78 @@
+[build]
+  command = "npm run build"
+  publish = "public"
+  functions = "netlify/functions"
+
+[functions]
+  node_bundler = "esbuild"
+  included_files = ["backend/data/freshness.json", "data/approved/**"]
+
+# Quy tắc nội bộ Site B (KHÔNG dùng proxy 200 từ Site A sang Site B)
+[[redirects]]
+  from = "/api/sessions/current"
+  to = "/.netlify/functions/sessions-current"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/api/sessions"
+  to = "/.netlify/functions/sessions"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/api/chat"
+  to = "/.netlify/functions/chat"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/api/events"
+  to = "/.netlify/functions/events"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/api/feedback"
+  to = "/.netlify/functions/feedback"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/health/live"
+  to = "/.netlify/functions/health-live"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/health/ready"
+  to = "/.netlify/functions/health-ready"
+  status = 200
+  force = true
+
+# Security headers cho trang thử tĩnh trên Site B
+[[headers]]
+  for = "/*"
+  [headers.values]
+    X-Content-Type-Options = "nosniff"
+    Referrer-Policy = "strict-origin-when-cross-origin"
+    Permissions-Policy = "camera=(), geolocation=(), microphone=()"
+    X-Frame-Options = "DENY"
+    Cross-Origin-Opener-Policy = "same-origin-allow-popups"
+    Cross-Origin-Resource-Policy = "same-origin"
+    Content-Security-Policy = "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' https:; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'"
+
+# Widget tĩnh cho phép tải chéo từ Site A nếu cần nhúng qua CDN (hoặc sao chép trực tiếp vào Site A)
+[[headers]]
+  for = "/widget/*"
+  [headers.values]
+    Cross-Origin-Resource-Policy = "cross-origin"
+    Cache-Control = "public, max-age=300"
+
+# Mọi phản hồi Function theo phiên tuyệt đối không cache công khai
+[[headers]]
+  for = "/.netlify/functions/*"
+  [headers.values]
+    Cache-Control = "private, no-store"
+    X-Content-Type-Options = "nosniff"
+    Cross-Origin-Resource-Policy = "cross-origin"

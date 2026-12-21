@@ -1,0 +1,28 @@
+# Secrets & local env
+.env
+.env.*
+!.env.example
+!backend/.env.example
+
+# Dependencies & build caches
+node_modules/
+dist/
+public/
+.netlify/
+.local-data/
+.vite/
+coverage/
+
+# Python caches & virtualenvs
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+
+# Raw / candidate / review-scraping artifacts & logs
+g0/source/
+backend/data/candidate/
+*.log
+tmp/
+evals/latest-eval-report.json

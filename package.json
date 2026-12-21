@@ -1,0 +1,43 @@
+{
+  "name": "luna-chatbot",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Luna Chatbot MVP — Site B (TypeScript Netlify Functions + Supabase PostgreSQL + DeepSeek FPT) & Site A embeddable widget",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint src netlify frontend scripts tests",
+    "build": "tsx scripts/build.ts",
+    "dev:local": "tsx scripts/dev-local.ts",
+    "db:migrate": "tsx scripts/migrate.ts",
+    "catalog:sync": "tsx scripts/sync-catalog.ts",
+    "test:g0:py": "python backend/test_g0.py && python backend/check_deepseek.py",
+    "test:g0:node": "node web-integration/test-luna-api.mjs",
+    "test:unit": "vitest run",
+    "test:evals": "tsx scripts/run-evals.ts",
+    "test:e2e": "python tests/e2e/run_playwright_e2e.py",
+    "test": "npm run test:g0:py && npm run test:g0:node && npm run test:unit && npm run test:evals",
+    "verify": "npm run typecheck && npm run lint && npm run build && npm run test"
+  },
+  "dependencies": {
+    "pg": "^8.16.0",
+    "zod": "^3.25.0"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.3.3",
+    "@eslint/js": "^9.25.0",
+    "@netlify/functions": "^4.1.0",
+    "@types/node": "^22.15.0",
+    "@types/pg": "^8.15.0",
+    "esbuild": "^0.25.0",
+    "eslint": "^9.25.0",
+    "globals": "^16.0.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.8.0",
+    "typescript-eslint": "^8.31.0",
+    "vitest": "^3.1.0"
+  }
+}

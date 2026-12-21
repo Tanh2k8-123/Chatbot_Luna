@@ -1,0 +1,351 @@
+{
+  "retrieved_at": "2026-12-21T17:55:26.722154+00:00",
+  "approved_documents": [],
+  "drafts": [
+    {
+      "document_id": "web-shipping",
+      "kind": "policy",
+      "title": "Giao hàng",
+      "sales_channel": "web",
+      "source_url": "https://denhocluna.netlify.app/",
+      "source_ref": "totals(), .perks",
+      "applicable_product_ids": [],
+      "applicable_variant_ids": [],
+      "status": "pending_shop_review",
+      "approved_at": null,
+      "revoked_at": null,
+      "effective_from": null,
+      "effective_to": null,
+      "supersedes_id": null,
+      "version": "4dc8d1cb94340b354720",
+      "clauses": [
+        {
+          "clause_id": "shipping",
+          "value": {
+            "coverage": "VN",
+            "fee_vnd": 30000,
+            "free_from_subtotal_vnd": 500000,
+            "operator": "gte",
+            "eta": null
+          }
+        }
+      ]
+    },
+    {
+      "document_id": "web-payment",
+      "kind": "policy",
+      "title": "Thanh toán",
+      "sales_channel": "web",
+      "source_url": "https://denhocluna.netlify.app/",
+      "source_ref": "#pay-cod, #pay-bank",
+      "applicable_product_ids": [],
+      "applicable_variant_ids": [],
+      "status": "pending_shop_review",
+      "approved_at": null,
+      "revoked_at": null,
+      "effective_from": null,
+      "effective_to": null,
+      "supersedes_id": null,
+      "version": "c0e29a81ef408400c72f",
+      "clauses": [
+        {
+          "clause_id": "payment",
+          "value": {
+            "methods": [
+              "COD",
+              "bank_transfer"
+            ],
+            "bank_details": "Shop gửi khi gọi xác nhận"
+          }
+        }
+      ]
+    },
+    {
+      "document_id": "web-inspection",
+      "kind": "policy",
+      "title": "Kiểm hàng",
+      "sales_channel": "web",
+      "source_url": "https://denhocluna.netlify.app/",
+      "source_ref": "#pay-cod",
+      "applicable_product_ids": [],
+      "applicable_variant_ids": [],
+      "status": "pending_shop_review",
+      "approved_at": null,
+      "revoked_at": null,
+      "effective_from": null,
+      "effective_to": null,
+      "supersedes_id": null,
+      "version": "da852e74b4cb0703219a",
+      "clauses": [
+        {
+          "clause_id": "inspection",
+          "value": {
+            "cod_check_before_payment": true
+          }
+        }
+      ]
+    },
+    {
+      "document_id": "web-confirmation",
+      "kind": "policy",
+      "title": "Xác nhận đơn",
+      "sales_channel": "web",
+      "source_url": "https://denhocluna.netlify.app/",
+      "source_ref": "order success",
+      "applicable_product_ids": [],
+      "applicable_variant_ids": [],
+      "status": "pending_shop_review",
+      "approved_at": null,
+      "revoked_at": null,
+      "effective_from": null,
+      "effective_to": null,
+      "supersedes_id": null,
+      "version": "e990615592dc9972d979",
+      "clauses": [
+        {
+          "clause_id": "confirmation",
+          "value": {
+            "phone_confirmation_before_delivery": true
+          }
+        }
+      ]
+    }
+  ],
+  "unconfirmed_web_topics": [
+    "returns",
+    "refunds",
+    "warranty",
+    "delivery_eta",
+    "cancellation"
+  ],
+  "excluded_product_claims": [
+    {
+      "product_id": "43159104220",
+      "channel": "unspecified",
+      "source": "desc",
+      "text": "♥️ Bảo hành: 1 năm"
+    },
+    {
+      "product_id": "43159104220",
+      "channel": "shopee",
+      "source": "desc",
+      "text": "- Đổi trả miễn phí 7 ngày theo chính sách của Shopee."
+    },
+    {
+      "product_id": "43159104220",
+      "channel": "unspecified",
+      "source": "desc",
+      "text": "- Bảo hành lên tới 1 năm tại shop nếu xảy ra lỗi từ nhà sản xuất."
+    },
+    {
+      "product_id": "43159104220",
+      "channel": "unspecified",
+      "source": "desc",
+      "text": "* ĐẢM BẢO SẢN PHẨM 100% NHƯ HÌNH (không đúng khách có quyền từ chối nhận hàng)."
+    },
+    {
+      "product_id": "43159104220",
+      "channel": "unspecified",
+      "source": "specs",
+      "text": "Loại bảo hành: Bảo hành nhà cung cấp"
+    },
+    {
+      "product_id": "47950725964",
+      "channel": "unspecified",
+      "source": "desc",
+      "text": "🛡️ Bảo hành 1 năm chính hãng tại shop (lỗi từ nhà sản xuất)."
+    },
+    {
+      "product_id": "47950725964",
+      "channel": "shopee",
+      "source": "desc",
+      "text": "🔁 Đổi trả miễn phí trong 7 ngày theo chính sách Shopee."
+    },
+    {
+      "product_id": "47950725964",
+      "channel": "unspecified",
+      "source": "desc",
+      "text": "✅ Cam kết 100% sản phẩm đúng như mô tả và hình ảnh – không đúng, khách có quyền từ chối nhận hàng."
+    },
+    {
+      "product_id": "47950725964",
+      "channel": "unspecified",
+      "source": "specs",
+      "text": "Loại bảo hành: Bảo hành nhà cung cấp"
+    },
+    {
+      "product_id": "43259109011",
+      "channel": "unspecified",
+      "source": "desc",
+      "text": "♥️ Bảo hành: 1 năm"
+    },
+    {
+      "product_id": "43259109011",
+      "channel": "shopee",
+      "source": "desc",
+      "text": "- Đổi trả miễn phí 7 ngày theo chính sách của Shopee."
+    },
+    {
+      "product_id": "43259109011",
+      "channel": "unspecified",
+      "source": "desc",
+      "text": "- Bảo hành lên tới 1 năm tại shop nếu xảy ra lỗi từ nhà sản xuất."
+    },
+    {
+      "product_id": "43259109011",
+      "channel": "unspecified",
+      "source": "desc",
+      "text": "* ĐẢM BẢO SẢN PHẨM 100% NHƯ HÌNH (không đúng khách có quyền từ chối nhận hàng)."
+    },
+    {
+      "product_id": "43259109011",
+      "channel": "unspecified",
+      "source": "specs",
+      "text": "Loại bảo hành: Bảo hành nhà cung cấp"
+    },
+    {
+      "product_id": "51557076934",
+      "channel": "unspecified",
+      "source": "specs",
+      "text": "Loại bảo hành: Bảo hành nhà sản xuất"
+    },
+    {
+      "product_id": "53750701064",
+      "channel": "unspecified",
+      "source": "desc",
+      "text": "🛡️ Bảo hành 1 năm chính hãng tại shop (lỗi từ nhà sản xuất)."
+    },
+    {
+      "product_id": "53750701064",
+      "channel": "shopee",
+      "source": "desc",
+      "text": "🔁 Đổi trả miễn phí 7 ngày theo chính sách của Shopee."
+    },
+    {
+      "product_id": "53750701064",
+      "channel": "unspecified",
+      "source": "desc",
+      "text": "🚫 Không đúng mô tả – khách có quyền từ chối nhận hàng."
+    },
+    {
+      "product_id": "53750701064",
+      "channel": "unspecified",
+      "source": "specs",
+      "text": "Loại bảo hành: Bảo hành nhà cung cấp"
+    },
+    {
+      "product_id": "45057912094",
+      "channel": "marketplace",
+      "source": "desc",
+      "text": "🔄 Đổi trả miễn phí 15 ngày theo chính sách sàn"
+    },
+    {
+      "product_id": "45057912094",
+      "channel": "unspecified",
+      "source": "desc",
+      "text": "🛠️ Bảo hành 12 tháng nếu lỗi từ nhà sản xuất"
+    },
+    {
+      "product_id": "45057912094",
+      "channel": "unspecified",
+      "source": "specs",
+      "text": "Loại bảo hành: Bảo hành nhà sản xuất"
+    },
+    {
+      "product_id": "58106946232",
+      "channel": "unspecified",
+      "source": "desc",
+      "text": "✔ Bảo hành 12 tháng"
+    },
+    {
+      "product_id": "58106946232",
+      "channel": "unspecified",
+      "source": "desc",
+      "text": "✔ Đổi trả 7 ngày nếu lỗi nhà sản xuất"
+    },
+    {
+      "product_id": "58106946232",
+      "channel": "unspecified",
+      "source": "specs",
+      "text": "Loại bảo hành: Bảo hành nhà sản xuất"
+    },
+    {
+      "product_id": "54206937630",
+      "channel": "unspecified",
+      "source": "desc",
+      "text": "✔ Đổi trả miễn phí nếu sản phẩm lỗi từ nhà sản xuất"
+    },
+    {
+      "product_id": "54206937630",
+      "channel": "unspecified",
+      "source": "specs",
+      "text": "Loại bảo hành: Bảo hành nhà sản xuất"
+    },
+    {
+      "product_id": "54206937630",
+      "channel": "unspecified",
+      "source": "specs",
+      "text": "Hạn bảo hành: 12 tháng"
+    },
+    {
+      "product_id": "50657085406",
+      "channel": "shopee",
+      "source": "desc",
+      "text": "✔ Đổi trả miễn phí 7 ngày theo chính sách Shopee"
+    },
+    {
+      "product_id": "50657085406",
+      "channel": "unspecified",
+      "source": "desc",
+      "text": "✔ Bảo hành 12 tháng nếu lỗi từ nhà sản xuất"
+    },
+    {
+      "product_id": "50657085406",
+      "channel": "unspecified",
+      "source": "specs",
+      "text": "Loại bảo hành: Bảo hành nhà sản xuất"
+    },
+    {
+      "product_id": "26294477380",
+      "channel": "unspecified",
+      "source": "desc",
+      "text": "🔄 Đổi trả miễn phí nếu lỗi từ nhà sản xuất"
+    },
+    {
+      "product_id": "26294477380",
+      "channel": "marketplace",
+      "source": "desc",
+      "text": "📅 Hỗ trợ đổi trả 7 ngày theo chính sách sàn"
+    },
+    {
+      "product_id": "26294477380",
+      "channel": "unspecified",
+      "source": "desc",
+      "text": "🛠️ Bảo hành lên đến 12 tháng"
+    },
+    {
+      "product_id": "26294477380",
+      "channel": "unspecified",
+      "source": "specs",
+      "text": "Loại bảo hành: Bảo hành nhà sản xuất"
+    },
+    {
+      "product_id": "54757896611",
+      "channel": "unspecified",
+      "source": "desc",
+      "text": "+ Hỗ trợ đổi trả nếu lỗi từ nhà sản xuất"
+    },
+    {
+      "product_id": "54757896611",
+      "channel": "unspecified",
+      "source": "specs",
+      "text": "Loại bảo hành: Bảo hành nhà sản xuất"
+    },
+    {
+      "product_id": "54757896611",
+      "channel": "unspecified",
+      "source": "specs",
+      "text": "Hạn bảo hành: 12 tháng"
+    }
+  ]
+}
