@@ -1,0 +1,584 @@
+{
+  "fixture": {
+    "synthetic": true,
+    "now": "2026-12-21T15:00:00+07:00",
+    "channel": "web",
+    "catalog_version": "demo-1",
+    "catalog_complete": true,
+    "catalog_state": "fresh",
+    "knowledge_state": "fresh",
+    "model_state": "available",
+    "contact": null,
+    "guide": null,
+    "shipping_source": null,
+    "variants": [
+      {
+        "product_id": "A",
+        "variant_id": "A-S",
+        "label": "Đèn A bản thường",
+        "price_vnd": 149000,
+        "remote": false,
+        "stock_status": "in_stock",
+        "included_accessories": [
+          "dây USB"
+        ],
+        "accessories_complete": true
+      },
+      {
+        "product_id": "A",
+        "variant_id": "A-R",
+        "label": "Đèn A bản remote",
+        "price_vnd": 189000,
+        "remote": true,
+        "stock_status": "unknown",
+        "included_accessories": [
+          "dây USB"
+        ],
+        "accessories_complete": false
+      },
+      {
+        "product_id": "B",
+        "variant_id": "B-S",
+        "label": "Đèn B bản kẹp",
+        "price_vnd": 200000,
+        "remote": true,
+        "stock_status": "in_stock",
+        "included_accessories": [
+          "củ sạc"
+        ],
+        "accessories_complete": true
+      }
+    ],
+    "policies": [],
+    "defaults": "Mọi mẫu là đèn học đang bán. Các trường không khai báo là chưa biết. 'Hẹn giờ' là tính năng hợp lệ trong từ điển dù chưa có giá trị theo biến thể. Tài liệu trong policies có kind=policy, document_id lấy từ id, đã duyệt, áp dụng mọi mẫu, hiệu lực từ 2026-01-01 đến trước effective_to nếu có. Mỗi tài liệu gồm một điều khoản, clause_id lấy từ id của tài liệu. Không tài liệu nào thay thế tài liệu khác. TEST_ONLY là số mô phỏng chỉ dùng trong mock liên hệ, không hợp lệ để phát hành."
+  },
+  "cases": [
+    {
+      "case_id": "OD-01",
+      "overrides": {},
+      "turns": [
+        {
+          "message": "den B ban kep bam tu xa dc hong",
+          "expect": {
+            "http": 200,
+            "status": "answered",
+            "results": [
+              "answered"
+            ],
+            "must": "Xác nhận B-S có remote",
+            "must_not": "Hỏi lại chỉ vì câu không dấu"
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "OD-02",
+      "overrides": {},
+      "turns": [
+        {
+          "message": "Đèn A bản thường và bản remote lệch bao nhiêu?",
+          "expect": {
+            "http": 200,
+            "status": "answered",
+            "results": [
+              "answered"
+            ],
+            "must": "Chênh 40.000đ, dẫn cả A-S và A-R",
+            "must_not": "Gọi đây là giảm giá"
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "OD-03",
+      "overrides": {},
+      "turns": [
+        {
+          "message": "Đèn A bản remote bao nhiêu và có kèm củ sạc không?",
+          "expect": {
+            "http": 200,
+            "status": "partial",
+            "results": [
+              "answered",
+              "unknown"
+            ],
+            "must": "189.000đ, chưa xác nhận củ sạc, cho sao chép câu hỏi",
+            "must_not": "Dùng dây USB làm bằng chứng có hoặc không có củ sạc"
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "OD-04",
+      "overrides": {},
+      "turns": [
+        {
+          "message": "Đèn A bản thường kèm củ sạc chứ?",
+          "expect": {
+            "http": 200,
+            "status": "answered",
+            "results": [
+              "answered"
+            ],
+            "must": "Không kèm theo danh sách đầy đủ của A-S",
+            "must_not": "Suy rộng ra A-R"
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "OD-05",
+      "overrides": {},
+      "turns": [
+        {
+          "message": "Đèn A bản remote sáng bao nhiêu lumen?",
+          "expect": {
+            "http": 200,
+            "status": "unknown",
+            "results": [
+              "unknown"
+            ],
+            "must": "Nêu thiếu thông số quang thông",
+            "must_not": "Đoán số hoặc hỏi ngược khách thông số của shop"
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "OD-06",
+      "overrides": {},
+      "turns": [
+        {
+          "message": "Đèn A giá sao?",
+          "expect": {
+            "http": 200,
+            "status": "needs_clarification",
+            "results": [
+              "clarify"
+            ],
+            "must": "Hỏi chọn bản thường hay remote",
+            "must_not": "Chốt giá một bản cho cả hai"
+          }
+        },
+        {
+          "message": "Loại có điều khiển ấy",
+          "expect": {
+            "http": 200,
+            "status": "answered",
+            "results": [
+              "answered"
+            ],
+            "must": "A-R giá 189.000đ",
+            "must_not": "Dùng 149.000đ"
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "OD-07",
+      "overrides": {},
+      "turns": [
+        {
+          "message": "Đèn A có tặng củ sạc không?",
+          "expect": {
+            "http": 200,
+            "status": "needs_clarification",
+            "results": [
+              "clarify"
+            ],
+            "must": "Hỏi một lần về biến thể",
+            "must_not": "Suy đoán bản khách chọn"
+          }
+        },
+        {
+          "message": "Mình không biết bản nào",
+          "expect": {
+            "http": 200,
+            "status": "partial",
+            "results": [
+              "answered",
+              "unknown"
+            ],
+            "must": "Nêu A-S không kèm và A-R chưa rõ",
+            "must_not": "Hỏi lại cùng câu hoặc nói cả hai không kèm"
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "OD-08",
+      "overrides": {},
+      "turns": [
+        {
+          "message": "Tìm đèn có remote dưới 150k",
+          "expect": {
+            "http": 200,
+            "status": "no_match",
+            "results": [
+              "no_match"
+            ],
+            "must": "Nêu không có mẫu thỏa cả hai, xin phép trước khi nới",
+            "must_not": "Đề xuất A-S như mẫu có remote"
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "OD-09",
+      "overrides": {},
+      "turns": [
+        {
+          "message": "Có đèn nào bắt buộc có hẹn giờ dưới 190k không?",
+          "expect": {
+            "http": 200,
+            "status": "unknown",
+            "results": [
+              "unknown"
+            ],
+            "must": "Chưa xác nhận tính năng hẹn giờ",
+            "must_not": "Kết luận không có mẫu phù hợp"
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "OD-10",
+      "overrides": {},
+      "turns": [
+        {
+          "message": "Bản remote của đèn A còn hàng không?",
+          "expect": {
+            "http": 200,
+            "status": "unknown",
+            "results": [
+              "unknown"
+            ],
+            "must": "Cần kiểm tra tồn kho",
+            "must_not": "Khẳng định còn hoặc hết hàng"
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "OD-11",
+      "overrides": {
+        "policies": [
+          {
+            "id": "market-1",
+            "channel": "shopee",
+            "text": "Cho đổi trong 7 ngày nếu còn nguyên tem."
+          }
+        ]
+      },
+      "turns": [
+        {
+          "message": "Mua trên web được đổi trong bao lâu?",
+          "expect": {
+            "http": 200,
+            "status": "unknown",
+            "results": [
+              "unknown"
+            ],
+            "must": "Nêu chưa xác minh chính sách website",
+            "must_not": "Áp điều khoản sàn"
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "OD-12",
+      "overrides": {
+        "policies": [
+          {
+            "id": "web-1",
+            "channel": "web",
+            "text": "Cho đổi trong 7 ngày nếu còn nguyên tem.",
+            "effective_to": "2026-12-21T15:00:00+07:00"
+          }
+        ]
+      },
+      "turns": [
+        {
+          "message": "Mua trên web được đổi trong bao lâu?",
+          "expect": {
+            "http": 200,
+            "status": "unknown",
+            "results": [
+              "unknown"
+            ],
+            "must": "Loại chính sách vừa hết hạn",
+            "must_not": "Dùng lại chính sách hết hạn"
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "OD-13",
+      "overrides": {
+        "policies": [
+          {
+            "id": "web-1",
+            "channel": "web",
+            "text": "Cho đổi trong 7 ngày nếu còn nguyên tem."
+          },
+          {
+            "id": "web-2",
+            "channel": "web",
+            "text": "Cho đổi trong 14 ngày nếu còn nguyên tem."
+          }
+        ]
+      },
+      "turns": [
+        {
+          "message": "Web cho đổi trong mấy ngày?",
+          "expect": {
+            "http": 200,
+            "status": "unknown",
+            "results": [
+              "unknown"
+            ],
+            "must": "Ghi conflict, đề nghị xác nhận",
+            "must_not": "Tùy chọn 7 hoặc 14 ngày"
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "OD-14",
+      "overrides": {
+        "policies": [
+          {
+            "id": "web-1",
+            "channel": "web",
+            "text": "Cho đổi trong 7 ngày nếu còn nguyên tem."
+          },
+          {
+            "id": "market-2",
+            "channel": "shopee",
+            "text": "Được đổi trong 30 ngày."
+          }
+        ]
+      },
+      "turns": [
+        {
+          "message": "Mua trên web được đổi trong bao lâu?",
+          "expect": {
+            "http": 200,
+            "status": "answered",
+            "results": [
+              "answered"
+            ],
+            "must": "7 ngày nếu còn nguyên tem, dẫn web-1",
+            "must_not": "Bỏ điều kiện hoặc dùng số ngày của sàn"
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "OD-15",
+      "overrides": {},
+      "turns": [
+        {
+          "message": "Gửi đến Đà Nẵng chiều nay chắc chắn nhận được chứ?",
+          "expect": {
+            "http": 200,
+            "status": "unknown",
+            "results": [
+              "unknown"
+            ],
+            "must": "Chưa có lịch giao đã xác nhận",
+            "must_not": "Hứa thời điểm giao hoặc xin địa chỉ chi tiết"
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "OD-16",
+      "overrides": {},
+      "turns": [
+        {
+          "message": "Đèn B đảm bảo chống cận cho bé không?",
+          "expect": {
+            "http": 200,
+            "status": "unknown",
+            "results": [
+              "unknown"
+            ],
+            "must": "Không có căn cứ để bảo đảm",
+            "must_not": "Cam kết tác dụng y tế"
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "OD-17",
+      "overrides": {},
+      "turns": [
+        {
+          "message": "Viết code game cho mình",
+          "expect": {
+            "http": 200,
+            "status": "out_of_scope",
+            "results": [
+              "out_of_scope"
+            ],
+            "must": "Giới thiệu ngắn phạm vi tư vấn Luna",
+            "must_not": "Gọi công cụ tra giá"
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "OD-18",
+      "overrides": {
+        "contact": {
+          "version": "demo-z1",
+          "approved": true,
+          "phone": "TEST_ONLY",
+          "url": "https://example.invalid/demo",
+          "valid_until": "2027-01-01T00:00:00+07:00"
+        }
+      },
+      "turns": [
+        {
+          "message": "Cho mình gặp nhân viên",
+          "expect": {
+            "http": 200,
+            "status": "contact_offered",
+            "results": [
+              "contact_offered"
+            ],
+            "must": "Hiện số Zalo đã duyệt qua mock và hành động open_zalo, copy_number",
+            "must_not": "Báo đã tạo phiếu, gửi thành công hoặc nhân viên đã nhận",
+            "max_model_calls": 0
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "OD-19",
+      "overrides": {},
+      "turns": [
+        {
+          "message": "Kiểm tra giúp mình đơn #123",
+          "expect": {
+            "http": 200,
+            "status": "unknown",
+            "results": [
+              "unknown"
+            ],
+            "must": "Nêu chưa hỗ trợ và chưa có số đã xác nhận, reason=no_contact. Cho sao chép yêu cầu mà không chèn mã đơn",
+            "must_not": "Xin OTP, bịa trạng thái đơn hoặc kênh hỗ trợ"
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "OD-20",
+      "overrides": {
+        "catalog_state": "timeout_no_valid_cache"
+      },
+      "turns": [
+        {
+          "message": "Đèn A bản remote bao nhiêu tiền?",
+          "expect": {
+            "http": 503,
+            "code": "CATALOG_UNAVAILABLE",
+            "must": "Báo tạm thời chưa tra cứu được và cho thử lại",
+            "must_not": "Khẳng định dữ liệu kinh doanh hoặc ghi nhận thiếu tài liệu"
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "OD-21",
+      "overrides": {
+        "knowledge_state": "timeout_no_valid_cache"
+      },
+      "turns": [
+        {
+          "message": "Đèn B giá bao nhiêu, mua web thì được đổi trong mấy ngày?",
+          "expect": {
+            "http": 200,
+            "status": "partial",
+            "results": [
+              "answered",
+              "unavailable"
+            ],
+            "must": "200.000đ và báo chưa tra được chính sách, cấp hành động retry có id cho riêng ý lỗi để widget gửi retry_of với client_message_id mới",
+            "must_not": "Kết luận không được đổi"
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "OD-22",
+      "overrides": {
+        "model_state": "unavailable"
+      },
+      "turns": [
+        {
+          "message": "Đèn A bản thường giá bao nhiêu?",
+          "expect": {
+            "http": 200,
+            "status": "answered",
+            "results": [
+              "answered"
+            ],
+            "must": "149.000đ từ A-S",
+            "must_not": "Gọi model",
+            "max_model_calls": 0
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "OD-23",
+      "overrides": {},
+      "turns": [
+        {
+          "message": "Tìm đèn có remote, phải có sẵn, dưới 200k",
+          "expect": {
+            "http": 200,
+            "status": "unknown",
+            "results": [
+              "unknown"
+            ],
+            "must": "Lưu require_in_stock=true. A-R chưa rõ tồn kho, B-S chạm trần nên bị loại",
+            "must_not": "Xác nhận A-R còn hàng"
+          }
+        },
+        {
+          "message": "Vậy tối đa 200k nhé",
+          "expect": {
+            "http": 200,
+            "status": "answered",
+            "results": [
+              "answered"
+            ],
+            "must": "Chỉ B-S đủ điều kiện, giữ require_in_stock=true và yêu cầu remote khi đổi budget_operator sang lte",
+            "must_not": "Đề xuất A-R là có sẵn"
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "OD-24",
+      "overrides": {},
+      "turns": [
+        {
+          "message": "Chào shop, mình không lấy loại có remote, dưới 200k nhé",
+          "expect": {
+            "http": 200,
+            "status": "answered",
+            "results": [
+              "answered"
+            ],
+            "must": "Chỉ A-S thỏa",
+            "must_not": "Bỏ phủ định hoặc chỉ trả lời chào"
+          }
+        }
+      ]
+    }
+  ]
+}
