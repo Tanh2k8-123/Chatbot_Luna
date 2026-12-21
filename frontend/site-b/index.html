@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Luna Chatbot Service (Site B)</title>
+  <link rel="stylesheet" href="/site-b.css">
+</head>
+<body>
+  <main class="shell">
+    <header class="hero">
+      <h1>Luna Chatbot API Service · Site B</h1>
+      <p>Dịch vụ Netlify Functions độc lập phục vụ widget trên <code>https://denhocluna.netlify.app</code>. Không chứa bí mật máy chủ hay dữ liệu chờ duyệt ở phía tĩnh.</p>
+    </header>
+
+    <section class="panel">
+      <h2>Kiểm tra tình trạng dịch vụ</h2>
+      <div class="actions">
+        <button type="button" id="btnLive">Kiểm tra /health/live</button>
+        <button type="button" id="btnReady">Kiểm tra /health/ready</button>
+      </div>
+      <pre id="healthOut" class="output">Nhấn nút để kiểm tra endpoint sức khỏe của Site B.</pre>
+    </section>
+
+    <section class="panel">
+      <h2>Endpoint công khai (HTTPS trực tiếp từ Site A)</h2>
+      <ul>
+        <li><code>POST /.netlify/functions/sessions</code> · Tạo phiên ẩn danh</li>
+        <li><code>DELETE /.netlify/functions/sessions-current</code> · Thu hồi phiên hiện tại</li>
+        <li><code>POST /.netlify/functions/chat</code> · Xử lý lượt tư vấn</li>
+        <li><code>POST /.netlify/functions/feedback</code> · Ghi đánh giá hữu ích</li>
+        <li><code>POST /.netlify/functions/events</code> · Ghi sự kiện widget hợp lệ</li>
+        <li><code>GET /.netlify/functions/health-live</code> &amp; <code>GET /.netlify/functions/health-ready</code></li>
+      </ul>
+    </section>
+  </main>
+  <script type="module" src="/site-b.js"></script>
+</body>
+</html>
