@@ -37,26 +37,28 @@ function svgCircle(cx, cy, r, attrs = {}) {
 }
 
 /* Custom Luna desk-lamp + crescent sparkle emblem (Concept 3 Golden on Espresso) */
-function createLunaEmblemSvg(strokeColor = "#E6C278") {
+function createLunaEmblemSvg(strokeColor = "#E8C67C") {
   return makeSvg("0 0 28 28", (svg) => {
     svg.append(
-      svgPath("M8.5 7.5L16.5 5.5L21 10.5L12.5 12.2Z", {
+      svgPath("M6.5 9.2L15.8 5.2L21.5 10.6L11.6 13.4Z", {
         stroke: strokeColor,
-        "stroke-width": "1.6",
-        "stroke-linejoin": "round"
+        "stroke-width": "2",
+        "stroke-linejoin": "round",
+        fill: strokeColor,
+        "fill-opacity": "0.16"
       }),
-      svgPath("M10.8 11.8L8.2 16.5L13 21.5", {
+      svgPath("M10.2 13L7.6 17.5L12.8 22", {
         stroke: strokeColor,
-        "stroke-width": "1.6",
+        "stroke-width": "2",
         "stroke-linecap": "round",
         "stroke-linejoin": "round"
       }),
-      svgPath("M7 22.2H18.5", {
+      svgPath("M6.5 22.4H18.8", {
         stroke: strokeColor,
-        "stroke-width": "1.8",
+        "stroke-width": "2.1",
         "stroke-linecap": "round"
       }),
-      svgPath("M18.5 14.2C20.2 14.8 21.2 16.3 20.8 18C20.5 19.3 19.3 20.1 17.9 20C19.1 19.2 19.6 17.7 19.2 16.3C19 15.5 18.8 14.8 18.5 14.2Z", {
+      svgPath("M19.2 13.8C21.1 14.5 22.1 16.2 21.7 18.1C21.3 19.6 19.9 20.6 18.3 20.4C19.6 19.5 20.2 17.8 19.8 16.2C19.6 15.3 19.4 14.5 19.2 13.8Z", {
         fill: strokeColor
       })
     );

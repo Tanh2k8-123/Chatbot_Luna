@@ -56,8 +56,8 @@
    ============================================================================ */
 .luna-chat-launcher-wrap {
   position: fixed;
-  right: 20px;
-  bottom: calc(86px + env(safe-area-inset-bottom, 0px));
+  right: 22px;
+  bottom: 22px;
   z-index: 45;
   display: flex;
   flex-direction: column;
@@ -167,8 +167,8 @@
 }
 
 .luna-chat-launcher-icon {
-  width: 24px;
-  height: 24px;
+  width: 26px;
+  height: 26px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -176,8 +176,8 @@
 }
 
 .luna-chat-launcher-icon svg {
-  width: 24px;
-  height: 24px;
+  width: 26px;
+  height: 26px;
   display: block;
 }
 
@@ -263,9 +263,9 @@ dialog.luna-chat-dialog {
   color: var(--luna-ink);
   box-shadow: 0 24px 64px rgba(54, 32, 21, 0.22);
   position: fixed;
-  inset: auto 20px calc(150px + env(safe-area-inset-bottom, 0px)) auto;
+  inset: auto 22px 86px auto;
   width: min(396px, calc(100vw - 24px));
-  height: min(610px, calc(100dvh - 170px));
+  height: min(620px, calc(100dvh - 110px));
   z-index: 48;
   overflow: hidden;
   overscroll-behavior: contain;
@@ -1081,8 +1081,20 @@ dialog.luna-chat-dialog[open] {
 }
 
 /* ============================================================================
-   8. RESPONSIVE MOBILE (390px Bottom Sheet + Horizontal Swipeable Cards)
+   8. RESPONSIVE TABLET & MOBILE (Sticky-Bar Clearance + Bottom Sheet + Carousel)
    ============================================================================ */
+@media (max-width: 760px) {
+  .luna-chat-launcher-wrap {
+    right: 16px;
+    bottom: calc(86px + env(safe-area-inset-bottom, 0px));
+  }
+
+  dialog.luna-chat-dialog {
+    inset: auto 16px calc(148px + env(safe-area-inset-bottom, 0px)) auto;
+    height: min(580px, calc(100dvh - 170px));
+  }
+}
+
 @media (max-width: 640px) {
   .luna-chat-proactive {
     display: none !important;
