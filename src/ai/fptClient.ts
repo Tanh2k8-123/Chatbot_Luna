@@ -512,6 +512,10 @@ export class FptDeepSeekClient {
           .catch(() => undefined);
       }
       const isTimeout = err instanceof Error && (err.name === "TimeoutError" || err.name === "AbortError");
+      const errDetail =
+        err instanceof Error
+          ? redactPii(`${err.name}: ${err.message}`).redacted.slice(0, 140)
+          : "fetch_failed";
       return {
         ok: false,
         code: isTimeout ? "TURN_TIMEOUT" : "MODEL_UNAVAILABLE",
@@ -520,7 +524,8 @@ export class FptDeepSeekClient {
           stage: params.stage,
           attempt: params.attemptNumber,
           status: isTimeout ? "timeout" : "http_error",
-          latency_ms: latency
+          latency_ms: latency,
+          error_summary: errDetail
         }
       };
     }
@@ -593,6 +598,8 @@ export class FptDeepSeekClient {
     }
 
     if (res.status >= 500) {
+      const rawErrText = await res.text().catch(() => "");
+      const safeErrSummary = redactPii(rawErrText).redacted.replace(/\s+/g, " ").trim().slice(0, 160);
       this.recordFailure();
       if (this.opts.repo && leaseId) {
         await this.opts.repo
@@ -614,7 +621,8 @@ export class FptDeepSeekClient {
           status: "http_error",
           http_status: res.status,
           latency_ms: latency,
-          request_id: providerReqId
+          request_id: providerReqId,
+          ...(safeErrSummary ? { error_summary: safeErrSummary } : {})
         }
       };
     }
@@ -691,7 +699,8 @@ export class FptDeepSeekClient {
           latency_ms: latency,
           input_tokens: inputTokens,
           output_tokens: outputTokens,
-          request_id: providerReqId
+          request_id: providerReqId,
+          error_summary: !content ? `empty_content(finish=${finishReason ?? "none"})` : `finish_reason=${finishReason}`
         }
       };
     }
@@ -713,13 +722,18 @@ export class FptDeepSeekClient {
           latency_ms: latency,
           input_tokens: inputTokens,
           output_tokens: outputTokens,
-          request_id: providerReqId
+          request_id: providerReqId,
+          error_summary: "json_parse_failed"
         }
       };
     }
 
     const validated = params.validator.safeParse(parsedJson);
     if (!validated.success) {
+      const issues = validated.error.issues
+        .slice(0, 3)
+        .map((i) => `${i.path.join(".") || "root"}:${i.code}`)
+        .join("; ");
       return {
         ok: false,
         code: "SCHEMA_INVALID",
@@ -733,7 +747,8 @@ export class FptDeepSeekClient {
           latency_ms: latency,
           input_tokens: inputTokens,
           output_tokens: outputTokens,
-          request_id: providerReqId
+          request_id: providerReqId,
+          error_summary: `zod(${issues})`.slice(0, 160)
         }
       };
     }

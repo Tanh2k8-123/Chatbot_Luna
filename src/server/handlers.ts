@@ -304,6 +304,15 @@ export function createChatHandler(runtime: AppRuntime): (request: Request) => Pr
     if ("retry_after_seconds" in result.body && result.body.retry_after_seconds) {
       headers["Retry-After"] = String(result.body.retry_after_seconds);
     }
+    if (runtime.config.appEnv === "staging" && result.attempts.length > 0) {
+      const diag = result.attempts
+        .map(
+          (a) =>
+            `${a.stage}#${a.attempt}:${a.status}:http=${a.http_status ?? "none"}:ms=${a.latency_ms}:in=${a.input_tokens ?? 0}:out=${a.output_tokens ?? 0}:${(a.error_summary ?? "ok").replace(/[^\x20-\x7E]/g, " ")}`
+        )
+        .join(" | ");
+      headers["X-Luna-Llm-Diag"] = diag.slice(0, 350);
+    }
     return Response.json(result.body, { status: result.httpStatus, headers });
   });
 }
