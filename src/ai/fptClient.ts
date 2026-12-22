@@ -63,7 +63,7 @@ export const llmAnalysisPlanSchema = z
     target_product_ids: z.array(z.string()).default([]),
     target_variant_ids: z.array(z.string()).default([]),
     topic: z.string().nullable().optional(),
-    general_tip: z.string().max(240).nullable().optional(),
+    general_tip: z.string().max(320).nullable().optional(),
     needs_human: z.boolean().default(false)
   })
   .strict();
@@ -139,6 +139,8 @@ export const ANALYSIS_JSON_SCHEMA = {
   properties: {
     intents: {
       type: "array",
+      minItems: 1,
+      maxItems: 5,
       items: {
         type: "string",
         enum: [
@@ -279,7 +281,10 @@ export class FptDeepSeekClient {
     const systemPrompt = [
       "Bạn là bộ phân tích ý định cho Luna Chatbot (bán đèn học, đèn ngủ, phụ kiện tại Việt Nam).",
       "CHỈ trả về JSON đúng schema. KHÔNG bịa giá, URL, tồn kho, chính sách hay tên công cụ ngoài danh sách cho phép.",
+      "Mảng intents BẮT BUỘC có ít nhất 1 phần tử (tuyệt đối không để rỗng []).",
       "Công cụ chỉ đọc hợp lệ: search_products, get_product_details, search_knowledge.",
+      "Nếu khách mô tả bối cảnh sử dụng (góc học chật, ký túc xá, học khuya gọn nhẹ...) và muốn gợi ý chọn đèn, hãy đưa cả 'general_guidance' và 'recommend' vào intents, đồng thời set category='study_lamp' (hoặc 'night_lamp') và mount_type hợp lệ ('clamp', 'wall_mount', 'foldable', 'desk_stand') trong changes khi phù hợp.",
+      "Khi intents có 'general_guidance', hãy điền general_tip là lời khuyên tiếng Việt ngắn gọn (dưới 200 ký tự), đúng trọng tâm câu hỏi của khách, KHÔNG nhắc giá tiền hay thông số số học (đ, k, cm, mAh, lumen).",
       "Phân biệt rõ 'dưới' (lt), 'tối đa' (lte) và 'khoảng' (preferred_budget_vnd).",
       "Phân biệt phủ định ('không lấy remote' -> excluded_features) với bỏ yêu cầu ('không cần remote' -> remove required_features)."
     ].join("\n");

@@ -1307,10 +1307,17 @@ export class LunaChatEngine {
       if (intent.kind === "general_guidance") {
         if (this.config.generalGuidanceEnabled) {
           generalGuidanceLabel = "Gợi ý chung";
+          const foldedQ = foldVi(rawMsg);
+          const defaultTip = /(?:chat|vuong|nho|gon|ky tuc|ktx|hep|tiet kiem)/.test(foldedQ)
+            ? "Với góc học nhỏ gọn, bạn có thể ưu tiên kiểu đèn kẹp bàn hoặc gắn tường/nam châm để đỡ chiếm mặt bàn, và chỉnh hướng ánh sáng tập trung vào khu vực sách vở."
+            : /(?:mau|phoi|trang|den|tham my|decor)/.test(foldedQ)
+              ? "Bàn màu trắng thường dễ phối với đèn màu trắng để đồng bộ tối giản, hoặc màu đen/xám để tạo điểm nhấn tương phản nhẹ nhàng."
+              : "Bạn có thể chọn kiểu dáng gọn nhẹ phù hợp không gian bàn, ưu tiên ánh sáng dịu và đặt đèn lệch phía không thuận tay để hạn chế đổ bóng khi viết.";
+          const cleanedLlmTip = llmPlan?.general_tip?.trim();
           const tip =
-            llmPlan?.general_tip && !/\d+\s*(?:k|đ|vnd|lumen|mah|cm)\b/i.test(llmPlan.general_tip)
-              ? llmPlan.general_tip
-              : "Gợi ý chung — Bàn màu trắng thường dễ phối với đèn màu trắng để đồng bộ tối giản, hoặc màu đen/xám để tạo điểm nhấn tương phản nhẹ nhàng.";
+            cleanedLlmTip && !/\d+\s*(?:k|đ|vnd|lumen|mah|cm)\b/i.test(cleanedLlmTip)
+              ? cleanedLlmTip.slice(0, 260)
+              : defaultTip;
           answerParts.push(tip.startsWith("Gợi ý chung") ? tip : `Gợi ý chung — ${tip}`);
           outcomes.push({
             intent: "general_guidance",
@@ -2619,6 +2626,16 @@ export class LunaChatEngine {
         if (ch.field === "category" && ch.op === "set" && !parsed.category && typeof ch.value === "string") {
           if (ch.value === "study_lamp" || ch.value === "night_lamp" || ch.value === "accessory") {
             state.category = ch.value;
+          }
+        }
+        if (ch.field === "mount_type" && ch.op === "set" && !parsed.mount_type && typeof ch.value === "string") {
+          if (
+            ch.value === "clamp" ||
+            ch.value === "wall_mount" ||
+            ch.value === "desk_stand" ||
+            ch.value === "foldable"
+          ) {
+            state.mount_type = ch.value;
           }
         }
         if (ch.field === "require_in_stock" && ch.op === "set" && parsed.require_in_stock === null && typeof ch.value === "boolean") {
