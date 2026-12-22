@@ -268,4 +268,53 @@ describe("FPT DeepSeek mock contract, PII redaction, error recovery & shared Pos
     expect(row?.unreconciled_count).toBe(1);
     expect(Number(row?.reserved_cost_usd)).toBeGreaterThan(0);
   });
+
+  it("floors fractional remainingMs so AbortSignal.timeout never throws RangeError on Node 22", async () => {
+    const { FptDeepSeekClient } = await import("../src/ai/fptClient.js");
+    const config = loadConfig({
+      APP_ENV: "test",
+      LLM_ENABLED: "true",
+      LLM_API_KEY: "mock-key",
+      MODEL_TIMEOUT_SECONDS: "8"
+    });
+    const client = new FptDeepSeekClient({
+      config,
+      fetchImpl: async (_url, init) => {
+        expect(init?.signal).toBeDefined();
+        return new Response(
+          JSON.stringify({
+            choices: [
+              {
+                finish_reason: "stop",
+                message: {
+                  content: JSON.stringify({
+                    intents: ["recommend"],
+                    changes: [],
+                    references: [],
+                    proposed_tools: ["search_products"],
+                    target_product_ids: [],
+                    target_variant_ids: [],
+                    topic: null,
+                    general_tip: null,
+                    needs_human: false
+                  })
+                }
+              }
+            ],
+            usage: { prompt_tokens: 100, completion_tokens: 40 }
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } }
+        );
+      }
+    });
+
+    const out = await client.analyze({
+      redactedMessage: "Góc học hơi chật nên chọn đèn nào?",
+      minimalState: {},
+      recentTurns: [],
+      remainingMs: 7577.749474,
+      attemptNumber: 1
+    });
+    expect(out.ok).toBe(true);
+  });
 });

@@ -397,7 +397,10 @@ export class FptDeepSeekClient {
       };
     }
 
-    const timeoutMs = Math.min(c.modelTimeoutSeconds * 1000, Math.max(200, params.remainingMs));
+    const timeoutMs = Math.max(
+      1,
+      Math.floor(Math.min(c.modelTimeoutSeconds * 1000, Math.max(200, params.remainingMs)))
+    );
     if (params.remainingMs <= 150) {
       return {
         ok: false,

@@ -397,7 +397,7 @@ export class CatalogService {
       const res = await this.fetchImpl(url, {
         method: "GET",
         headers: { Accept: "application/json" },
-        signal: AbortSignal.timeout(timeoutMs),
+        signal: AbortSignal.timeout(Math.max(1, Math.floor(timeoutMs))),
         redirect: "follow"
       });
       if (!res.ok) {

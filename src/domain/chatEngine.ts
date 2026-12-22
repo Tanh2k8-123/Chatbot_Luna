@@ -157,7 +157,8 @@ export class LunaChatEngine {
     const now = params.overrides?.now ?? new Date();
     const deadlineMs =
       (this.config.turnDeadlineSeconds - this.config.turnFinalizeReserveSeconds) * 1000;
-    const remainingMs = () => Math.max(0, deadlineMs - (performance.now() - startMs));
+    const remainingMs = () =>
+      Math.max(0, Math.floor(deadlineMs - (performance.now() - startMs)));
 
     const emptyUsage = (): LlmUsageSummary => ({
       model_calls: 0,
