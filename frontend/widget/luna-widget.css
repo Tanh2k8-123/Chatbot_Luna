@@ -56,12 +56,13 @@
    ============================================================================ */
 .luna-chat-launcher-wrap {
   position: fixed;
-  right: 22px;
-  bottom: 22px;
+  right: 20px;
+  bottom: 72px;
   z-index: 45;
   display: flex;
-  flex-direction: column;
-  align-items: flex-end;
+  flex-direction: row;
+  align-items: center;
+  justify-content: flex-end;
   gap: 10px;
   pointer-events: none;
 }
@@ -70,7 +71,7 @@
   pointer-events: auto;
 }
 
-/* Proactive one-time greeting tooltip (Desktop only, dismissible) */
+/* Proactive one-time greeting tooltip (Desktop only, dismissible, positioned left of launcher) */
 .luna-chat-proactive {
   display: flex;
   align-items: center;
@@ -78,7 +79,7 @@
   max-width: 268px;
   padding: 9px 10px 9px 14px;
   border: 1px solid var(--luna-line);
-  border-radius: 16px 16px 4px 16px;
+  border-radius: 16px 4px 16px 16px;
   background: var(--luna-card);
   color: var(--luna-ink);
   font-size: 13px;
@@ -263,9 +264,9 @@ dialog.luna-chat-dialog {
   color: var(--luna-ink);
   box-shadow: 0 24px 64px rgba(54, 32, 21, 0.22);
   position: fixed;
-  inset: auto 22px 86px auto;
+  inset: auto 20px 134px auto;
   width: min(396px, calc(100vw - 24px));
-  height: min(620px, calc(100dvh - 110px));
+  height: min(600px, calc(100dvh - 156px));
   z-index: 48;
   overflow: hidden;
   overscroll-behavior: contain;
@@ -1112,13 +1113,10 @@ dialog.luna-chat-dialog[open] {
   }
 
   dialog.luna-chat-dialog {
-    inset: auto 0 0 0;
-    width: 100vw;
-    height: min(82dvh, calc(100dvh - 56px));
-    border-radius: 24px 24px 0 0;
-    border-left: none;
-    border-right: none;
-    border-bottom: none;
+    inset: auto 8px calc(68px + env(safe-area-inset-bottom, 0px)) 8px;
+    width: calc(100vw - 16px);
+    height: min(76dvh, calc(100dvh - 96px));
+    border-radius: 22px;
   }
 
   dialog.luna-chat-dialog[open] {
