@@ -284,7 +284,20 @@ export function createChatHandler(runtime: AppRuntime): (request: Request) => Pr
       input_tokens: result.usage.input_tokens,
       output_tokens: result.usage.output_tokens,
       latency_ms: Math.round(performance.now() - started),
-      replayed: Boolean(result.replayed)
+      replayed: Boolean(result.replayed),
+      ...(result.attempts.length > 0
+        ? {
+            llm_attempts: result.attempts.map((a) => ({
+              stage: a.stage,
+              attempt: a.attempt,
+              status: a.status,
+              http_status: a.http_status,
+              finish_reason: a.finish_reason,
+              latency_ms: a.latency_ms,
+              error_summary: a.error_summary
+            }))
+          }
+        : {})
     });
 
     const headers: Record<string, string> = {};

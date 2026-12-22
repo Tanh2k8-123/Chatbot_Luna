@@ -90,6 +90,7 @@ export interface LlmAttemptRecord {
   output_tokens?: number | null;
   retry_after_seconds?: number;
   request_id?: string | null;
+  error_summary?: string;
   mock?: boolean;
 }
 
@@ -124,7 +125,17 @@ export type LlmCallOutcome<T> =
 export const ANALYSIS_JSON_SCHEMA = {
   type: "object",
   additionalProperties: false,
-  required: ["intents", "changes", "references", "proposed_tools", "needs_human"],
+  required: [
+    "intents",
+    "changes",
+    "references",
+    "proposed_tools",
+    "target_product_ids",
+    "target_variant_ids",
+    "topic",
+    "general_tip",
+    "needs_human"
+  ],
   properties: {
     intents: {
       type: "array",
@@ -159,7 +170,7 @@ export const ANALYSIS_JSON_SCHEMA = {
       items: {
         type: "object",
         additionalProperties: false,
-        required: ["field", "op"],
+        required: ["field", "op", "value"],
         properties: {
           field: {
             type: "string",
@@ -177,7 +188,15 @@ export const ANALYSIS_JSON_SCHEMA = {
             ]
           },
           op: { type: "string", enum: ["set", "add", "remove", "clear"] },
-          value: {}
+          value: {
+            anyOf: [
+              { type: "string" },
+              { type: "number" },
+              { type: "boolean" },
+              { type: "array", items: { type: "string" } },
+              { type: "null" }
+            ]
+          }
         }
       }
     },
@@ -188,8 +207,8 @@ export const ANALYSIS_JSON_SCHEMA = {
     },
     target_product_ids: { type: "array", items: { type: "string" } },
     target_variant_ids: { type: "array", items: { type: "string" } },
-    topic: { type: ["string", "null"] },
-    general_tip: { type: ["string", "null"] },
+    topic: { anyOf: [{ type: "string" }, { type: "null" }] },
+    general_tip: { anyOf: [{ type: "string" }, { type: "null" }] },
     needs_human: { type: "boolean" }
   }
 } as const;
@@ -544,6 +563,8 @@ export class FptDeepSeekClient {
 
     // 400/401/403/404: stop retry, NEVER turn into customer 401 session error!
     if (res.status >= 400 && res.status < 500) {
+      const rawErrText = await res.text().catch(() => "");
+      const safeErrSummary = redactPii(rawErrText).redacted.replace(/\s+/g, " ").trim().slice(0, 180);
       if (this.opts.repo && leaseId) {
         await this.opts.repo
           .reconcileLlmQuota({
@@ -565,7 +586,8 @@ export class FptDeepSeekClient {
           status: "http_error",
           http_status: res.status,
           latency_ms: latency,
-          request_id: providerReqId
+          request_id: providerReqId,
+          ...(safeErrSummary ? { error_summary: safeErrSummary } : {})
         }
       };
     }
