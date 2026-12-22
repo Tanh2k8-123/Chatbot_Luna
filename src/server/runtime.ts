@@ -89,7 +89,10 @@ let defaultRuntimePromise: Promise<AppRuntime> | null = null;
 
 export function getDefaultRuntime(): Promise<AppRuntime> {
   if (!defaultRuntimePromise) {
-    defaultRuntimePromise = createAppRuntime();
+    defaultRuntimePromise = createAppRuntime().catch((err) => {
+      defaultRuntimePromise = null;
+      throw err;
+    });
   }
   return defaultRuntimePromise;
 }

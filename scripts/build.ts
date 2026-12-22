@@ -60,10 +60,14 @@ async function build(): Promise<void> {
     path.join(SITE_A_BUNDLE_DIR, "luna-client.mjs")
   );
 
+  const siteBLineNote = SITE_B_PLACEHOLDER.includes("YOUR-LUNA-CHATBOT-SITE-B")
+    ? "  2. Thay YOUR-LUNA-CHATBOT-SITE-B bằng tên miền Site B thực tế sau khi deploy."
+    : `  2. Đã cấu hình sẵn trỏ về Site B: ${SITE_B_PLACEHOLDER}`;
+
   const snippet = `<!-- =========================================================================
   Luna Chatbot Widget — Đoạn nhúng cho index.html của Site A (https://denhocluna.netlify.app)
   1. Chép 2 tệp luna-widget.css và luna-widget.js vào thư mục publish của Site A (ví dụ /luna/).
-  2. Thay YOUR-LUNA-CHATBOT-SITE-B bằng tên miền Site B thực tế sau khi deploy.
+${siteBLineNote}
   3. KHÔNG dùng _redirects proxy 200 từ Site A sang Site B (hai team Netlify khác nhau).
   4. KHÔNG sửa giỏ hàng, thanh toán hay Apps Script POST đơn hàng của Site A.
   5. Để tắt khẩn cấp widget, đổi luna-chat-enabled thành "false".

@@ -213,8 +213,8 @@ export async function getDatabase(config: AppConfig): Promise<Database> {
     cachedDbKey = key;
     return cachedDatabase;
   }
-  if (config.appEnv === "production") {
-    throw new Error("DATABASE_URL_REQUIRED_IN_PRODUCTION");
+  if (config.appEnv === "production" || config.appEnv === "staging") {
+    throw new Error(`DATABASE_URL_REQUIRED_IN_${config.appEnv.toUpperCase()}`);
   }
   const dir = config.appEnv === "test" ? ":memory:" : config.pgliteDataDir;
   cachedDatabase = await createPGliteDatabase(dir);

@@ -1,7 +1,11 @@
-import { createHealthLiveHandler } from "../../src/server/handlers.js";
-import { getDefaultRuntime } from "../../src/server/runtime.js";
+import { loadConfig } from "../../src/config/env.js";
+import { withLunaCors } from "../../src/server/cors.js";
 
 export default async (request: Request): Promise<Response> => {
-  const runtime = await getDefaultRuntime();
-  return createHealthLiveHandler(runtime)(request);
+  const config = loadConfig();
+  return withLunaCors(
+    config,
+    { methods: ["GET"], allowNoOrigin: true },
+    async () => Response.json({ status: "ok" }, { status: 200 })
+  )(request);
 };

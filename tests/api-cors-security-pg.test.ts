@@ -2,8 +2,10 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { loadConfig } from "../src/config/env.js";
-import { createPGliteDatabase, type Database } from "../src/db/database.js";
-import { createAppRuntime, type AppRuntime } from "../src/server/runtime.js";
+import { createPGliteDatabase, getDatabase, resetCachedDatabase, type Database } from "../src/db/database.js";
+import { createAppRuntime, resetDefaultRuntime, type AppRuntime } from "../src/server/runtime.js";
+import healthLiveFn from "../netlify/functions/health-live.js";
+import healthReadyFn from "../netlify/functions/health-ready.js";
 import {
   createChatHandler,
   createEventsHandler,
@@ -341,5 +343,51 @@ describe("Site B API, CORS, PostgreSQL storage, idempotency & session isolation"
       lastStatus = r.status;
     }
     expect(lastStatus).toBe(429);
+  });
+
+  it("keeps health-live 200 and health-ready 503 degraded without stack trace when DATABASE_URL is missing in production/staging", async () => {
+    const prevEnv = {
+      APP_ENV: process.env.APP_ENV,
+      DATABASE_URL: process.env.DATABASE_URL,
+      PAYLOAD_HMAC_KEY: process.env.PAYLOAD_HMAC_KEY
+    };
+    try {
+      await resetCachedDatabase();
+      resetDefaultRuntime();
+
+      await expect(
+        getDatabase(loadConfig({ APP_ENV: "staging", DATABASE_URL: "" }))
+      ).rejects.toThrow("DATABASE_URL_REQUIRED_IN_STAGING");
+
+      process.env.APP_ENV = "production";
+      process.env.DATABASE_URL = "";
+      process.env.PAYLOAD_HMAC_KEY = "";
+      resetDefaultRuntime();
+
+      const liveRes = await healthLiveFn(
+        new Request("https://tanhchatbot.netlify.app/.netlify/functions/health-live")
+      );
+      expect(liveRes.status).toBe(200);
+      expect(await liveRes.json()).toEqual({ status: "ok" });
+
+      const readyRes = await healthReadyFn(
+        new Request("https://tanhchatbot.netlify.app/.netlify/functions/health-ready", {
+          headers: { Origin: STORE_ORIGIN }
+        })
+      );
+      expect(readyRes.status).toBe(503);
+      expect(readyRes.headers.get("Access-Control-Allow-Origin")).toBe(STORE_ORIGIN);
+      expect(await readyRes.json()).toEqual({
+        status: "degraded",
+        dependencies: { database: "unavailable", chat_enabled: true }
+      });
+    } finally {
+      for (const [k, v] of Object.entries(prevEnv)) {
+        if (v === undefined) delete process.env[k];
+        else process.env[k] = v;
+      }
+      resetDefaultRuntime();
+      await resetCachedDatabase();
+    }
   });
 });
