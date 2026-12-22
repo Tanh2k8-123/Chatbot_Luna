@@ -1,0 +1,2 @@
+# Replace the placeholder, then place this rule before any SPA fallback.
+/api/*  https://YOUR-BACKEND.onrender.com/api/:splat  200

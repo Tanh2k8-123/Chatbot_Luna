@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Luna Store Demo (Site A) · Kiểm thử nhúng Chatbot 2 Origin</title>
+  <!-- Trỏ trực tiếp sang Site B khác origin (local demo: 8888, production: https://<site-b>.netlify.app/.netlify/functions) -->
+  <meta name="luna-api" content="http://127.0.0.1:8888/.netlify/functions">
+  <link rel="stylesheet" href="/widget/luna-widget.css">
+  <style>
+    :root {
+      --bg: #ece6de;
+      --card: #ffffff;
+      --stone: #f6f3ee;
+      --ink: #171615;
+      --mut: #6c645b;
+      --line: #dcd3c7;
+      --gold: #b08d57;
+      --gold-ink: #86632f;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      padding-bottom: 100px;
+    }
+    header.site-header {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: rgba(236, 230, 222, 0.95);
+      border-bottom: 1px solid var(--line);
+      padding: 14px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .brand { font-family: Georgia, serif; font-size: 20px; font-weight: 700; }
+    .demo-note { font-size: 12px; color: var(--mut); }
+    main { max-width: 980px; margin: 20px auto; padding: 0 16px; display: grid; gap: 20px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; }
+    .pcard {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .pcard a {
+      display: inline-block;
+      padding: 8px 12px;
+      border-radius: 999px;
+      background: var(--ink);
+      color: #fff;
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 600;
+      align-self: flex-start;
+    }
+    .pdp {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 20px;
+    }
+    #pdOpts { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0; }
+    #pdOpts button.opt {
+      padding: 8px 14px;
+      border-radius: 12px;
+      border: 1px solid var(--line);
+      background: var(--stone);
+      color: var(--ink);
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      font-size: 13.5px;
+    }
+    #pdOpts button.opt[aria-pressed="true"] {
+      border-color: var(--ink);
+      background: var(--ink);
+      color: #fff;
+    }
+    .cart-pill {
+      padding: 8px 14px;
+      border-radius: 999px;
+      border: 1px solid var(--line);
+      background: var(--card);
+      font-weight: 600;
+      font-size: 13px;
+    }
+    .mobile-buy-bar {
+      position: fixed;
+      right: 0;
+      bottom: 0;
+      left: 0;
+      z-index: 35;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 12px 16px;
+      background: #fff;
+      border-top: 1px solid var(--line);
+    }
+    .buy-btn {
+      padding: 11px 22px;
+      border: none;
+      border-radius: 999px;
+      background: var(--gold-ink);
+      color: #fff;
+      font-weight: 700;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <div>
+      <div class="brand">LUNA · Demo Site A (Local Origin 4173)</div>
+      <div class="demo-note">Trang demo riêng tái hiện đúng #sp/ID và #pdOpts — KHÔNG sao chép site thật</div>
+    </div>
+    <div id="cartCount" class="cart-pill">Giỏ hàng demo: 0</div>
+  </header>
+
+  <main id="luna-demo-store">
+    <section class="pdp" id="pdpSection" hidden>
+      <a href="#" id="backToList">← Quay lại danh sách mẫu</a>
+      <h1 id="pdTitle"></h1>
+      <div id="pdPrice" style="font-size: 18px; font-weight: 700; color: var(--gold-ink);"></div>
+      <div id="pdOpts" role="group" aria-label="Chọn phiên bản sản phẩm"></div>
+      <button type="button" class="buy-btn" id="pdpAddCart">Thêm vào giỏ demo (không gửi đơn)</button>
+    </section>
+
+    <section>
+      <h2 style="margin: 0 0 12px;">Mẫu đèn từ snapshot G0 (chỉ đọc để kiểm thử)</h2>
+      <div class="grid" id="productGrid"></div>
+    </section>
+  </main>
+
+  <div class="mobile-buy-bar" id="mobileBuyBar">
+    <span id="stickySummary" style="font-size: 13px; font-weight: 600;">Thanh mua hàng demo (widget không được che)</span>
+    <button type="button" class="buy-btn" id="stickyBuyBtn">Mua ngay demo</button>
+  </div>
+
+  <script type="module" src="/demo-store.js"></script>
+  <script type="module" src="/widget/luna-widget.js"></script>
+</body>
+</html>

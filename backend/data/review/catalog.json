@@ -1,0 +1,860 @@
+{
+  "source_id": "https://script.google.com/macros/s/AKfycbyAYABPP5JZS_qljmLja4Q1glVg6mIDzr671gFgK4GVNWvzjqbwn1GNfOGWGz2a_xfmOw/exec?products=1",
+  "source_updated_at": null,
+  "retrieved_at": "2026-12-21T17:55:26.722154+00:00",
+  "catalog_version": "d2ef28221d33352550ed",
+  "currency": "VND",
+  "products": [
+    {
+      "product_id": "43159104220",
+      "name": "Đèn học chống cận xoay 80°",
+      "category": "study_lamp",
+      "active": true,
+      "product_url": "https://denhocluna.netlify.app/#sp/43159104220",
+      "image_url": "https://down-vn.img.susercontent.com/file/vn-11134207-81ztc-mnqw8tgjpb7o0c@resize_w640_nl.webp",
+      "listing_price_vnd": 75000
+    },
+    {
+      "product_id": "47950725964",
+      "name": "Đèn học gắn tường 42cm có đồng hồ",
+      "category": "study_lamp",
+      "active": true,
+      "product_url": "https://denhocluna.netlify.app/#sp/47950725964",
+      "image_url": "https://down-vn.img.susercontent.com/file/vn-11134207-81ztc-mvkd0gbuct1kf3@resize_w640_nl.webp",
+      "listing_price_vnd": 95000
+    },
+    {
+      "product_id": "43259109011",
+      "name": "Đèn ngủ cảm ứng 3 màu",
+      "category": "night_lamp",
+      "active": true,
+      "product_url": "https://denhocluna.netlify.app/#sp/43259109011",
+      "image_url": "https://down-vn.img.susercontent.com/file/vn-11134207-7ras8-mcddvn9v0tibf8@resize_w640_nl.webp",
+      "listing_price_vnd": 55000
+    },
+    {
+      "product_id": "51557076934",
+      "name": "Đèn học để bàn tích điện",
+      "category": "study_lamp",
+      "active": true,
+      "product_url": "https://denhocluna.netlify.app/#sp/51557076934",
+      "image_url": "https://down-vn.img.susercontent.com/file/vn-11134207-81ztc-mlp7aedi718k98@resize_w640_nl.webp",
+      "listing_price_vnd": 65000
+    },
+    {
+      "product_id": "53750701064",
+      "name": "Đèn học gắn tường 42cm tích điện",
+      "category": "study_lamp",
+      "active": true,
+      "product_url": "https://denhocluna.netlify.app/#sp/53750701064",
+      "image_url": "https://down-vn.img.susercontent.com/file/vn-11134207-820l4-mgl19cpn24ukbc@resize_w640_nl.webp",
+      "listing_price_vnd": 75000
+    },
+    {
+      "product_id": "45057912094",
+      "name": "Đèn bàn học pin khỏe 3 chế độ",
+      "category": "study_lamp",
+      "active": true,
+      "product_url": "https://denhocluna.netlify.app/#sp/45057912094",
+      "image_url": "https://down-vn.img.susercontent.com/file/vn-11134207-81ztc-mme3axtpmpkzd1@resize_w640_nl.webp",
+      "listing_price_vnd": 221000
+    },
+    {
+      "product_id": "58106946232",
+      "name": "Đèn học gấp gọn kèm sạc dự phòng",
+      "category": "study_lamp",
+      "active": true,
+      "product_url": "https://denhocluna.netlify.app/#sp/58106946232",
+      "image_url": "https://down-vn.img.susercontent.com/file/vn-11134207-81ztc-mlkwytutd0ch98@resize_w640_nl.webp",
+      "listing_price_vnd": 285000
+    },
+    {
+      "product_id": "54206937630",
+      "name": "Đèn học gắn tường cảm ứng có remote",
+      "category": "study_lamp",
+      "active": true,
+      "product_url": "https://denhocluna.netlify.app/#sp/54206937630",
+      "image_url": "https://down-vn.img.susercontent.com/file/vn-11134207-81ztc-mlku8uq8g3ygea@resize_w640_nl.webp",
+      "listing_price_vnd": 114750
+    },
+    {
+      "product_id": "50657085406",
+      "name": "Đèn học cảm ứng 3 màu có remote",
+      "category": "study_lamp",
+      "active": true,
+      "product_url": "https://denhocluna.netlify.app/#sp/50657085406",
+      "image_url": "https://down-vn.img.susercontent.com/file/vn-11134207-81ztc-mlp5m17q6gp1c6@resize_w640_nl.webp",
+      "listing_price_vnd": 136000
+    },
+    {
+      "product_id": "26294477380",
+      "name": "Đèn học kẹp bàn chống cận",
+      "category": "study_lamp",
+      "active": true,
+      "product_url": "https://denhocluna.netlify.app/#sp/26294477380",
+      "image_url": "https://down-vn.img.susercontent.com/file/vn-11134207-81ztc-mme2s4j62j9kdf@resize_w640_nl.webp",
+      "listing_price_vnd": 60000
+    },
+    {
+      "product_id": "56106942229",
+      "name": "Đế gắn tường cho đèn nam châm",
+      "category": "accessory",
+      "active": true,
+      "product_url": "https://denhocluna.netlify.app/#sp/56106942229",
+      "image_url": "https://down-vn.img.susercontent.com/file/vn-11134207-81ztc-mlktdxxt8v0ga9@resize_w640_nl.webp",
+      "listing_price_vnd": 10000
+    },
+    {
+      "product_id": "45456953835",
+      "name": "Remote cho đèn học gắn tường",
+      "category": "accessory",
+      "active": true,
+      "product_url": "https://denhocluna.netlify.app/#sp/45456953835",
+      "image_url": "https://down-vn.img.susercontent.com/file/vn-11134207-81ztc-mlktvv6gr9c125@resize_w640_nl.webp",
+      "listing_price_vnd": 15000
+    },
+    {
+      "product_id": "54757896611",
+      "name": "Củ sạc 5V 1A",
+      "category": "accessory",
+      "active": true,
+      "product_url": "https://denhocluna.netlify.app/#sp/54757896611",
+      "image_url": "https://down-vn.img.susercontent.com/file/vn-11134207-81ztc-mme443d03hmt1c@resize_w640_nl.webp",
+      "listing_price_vnd": 45000
+    }
+  ],
+  "variants": [
+    {
+      "variant_id": "43159104220:a1-day-sac-32cm",
+      "product_id": "43159104220",
+      "category": "study_lamp",
+      "label": "A1 dây sạc 32cm",
+      "source_option": "A1 dây sạc 32cm",
+      "price_vnd": 75000,
+      "stock_status": "unknown",
+      "verified_features": {
+        "remote": null,
+        "clock": null
+      },
+      "dimensions": {
+        "length_cm": 32
+      },
+      "included_accessories": null,
+      "accessories_complete": false,
+      "evidence": "options[].name + options[].price"
+    },
+    {
+      "variant_id": "43159104220:day-sac-42cm",
+      "product_id": "43159104220",
+      "category": "study_lamp",
+      "label": "Dây sạc 42cm",
+      "source_option": "Dây sạc 42cm",
+      "price_vnd": 98000,
+      "stock_status": "unknown",
+      "verified_features": {
+        "remote": null,
+        "clock": null
+      },
+      "dimensions": {
+        "length_cm": 42
+      },
+      "included_accessories": null,
+      "accessories_complete": false,
+      "evidence": "options[].name + options[].price"
+    },
+    {
+      "variant_id": "43159104220:dong-ho-42cm",
+      "product_id": "43159104220",
+      "category": "study_lamp",
+      "label": "Đồng hồ 42cm",
+      "source_option": "Đồng hồ 42cm",
+      "price_vnd": 143650,
+      "stock_status": "unknown",
+      "verified_features": {
+        "remote": null,
+        "clock": true
+      },
+      "dimensions": {
+        "length_cm": 42
+      },
+      "included_accessories": null,
+      "accessories_complete": false,
+      "evidence": "options[].name + options[].price"
+    },
+    {
+      "variant_id": "43159104220:dong-ho-remote",
+      "product_id": "43159104220",
+      "category": "study_lamp",
+      "label": "Đồng hồ + Remote",
+      "source_option": "Đồng hồ + Remote",
+      "price_vnd": 152150,
+      "stock_status": "unknown",
+      "verified_features": {
+        "remote": true,
+        "clock": true
+      },
+      "dimensions": {},
+      "included_accessories": null,
+      "accessories_complete": false,
+      "evidence": "options[].name + options[].price"
+    },
+    {
+      "variant_id": "47950725964:day-sac-42cm",
+      "product_id": "47950725964",
+      "category": "study_lamp",
+      "label": "Dây sạc 42cm",
+      "source_option": "Dây sạc 42cm",
+      "price_vnd": 95000,
+      "stock_status": "unknown",
+      "verified_features": {
+        "remote": null,
+        "clock": null
+      },
+      "dimensions": {
+        "length_cm": 42
+      },
+      "included_accessories": null,
+      "accessories_complete": false,
+      "evidence": "options[].name + options[].price"
+    },
+    {
+      "variant_id": "47950725964:remote-42cm",
+      "product_id": "47950725964",
+      "category": "study_lamp",
+      "label": "Remote 42cm",
+      "source_option": "Remote 42cm",
+      "price_vnd": 114750,
+      "stock_status": "unknown",
+      "verified_features": {
+        "remote": true,
+        "clock": null
+      },
+      "dimensions": {
+        "length_cm": 42
+      },
+      "included_accessories": null,
+      "accessories_complete": false,
+      "evidence": "options[].name + options[].price"
+    },
+    {
+      "variant_id": "47950725964:dong-ho-42cm",
+      "product_id": "47950725964",
+      "category": "study_lamp",
+      "label": "Đồng hồ 42cm",
+      "source_option": "Đồng hồ 42cm",
+      "price_vnd": 143650,
+      "stock_status": "unknown",
+      "verified_features": {
+        "remote": null,
+        "clock": true
+      },
+      "dimensions": {
+        "length_cm": 42
+      },
+      "included_accessories": null,
+      "accessories_complete": false,
+      "evidence": "options[].name + options[].price"
+    },
+    {
+      "variant_id": "47950725964:dong-ho-remote",
+      "product_id": "47950725964",
+      "category": "study_lamp",
+      "label": "Đồng hồ + Remote",
+      "source_option": "Đồng hồ + Remote",
+      "price_vnd": 153000,
+      "stock_status": "unknown",
+      "verified_features": {
+        "remote": true,
+        "clock": true
+      },
+      "dimensions": {},
+      "included_accessories": null,
+      "accessories_complete": false,
+      "evidence": "options[].name + options[].price"
+    },
+    {
+      "variant_id": "43259109011:n111-khong-dieu-khien",
+      "product_id": "43259109011",
+      "category": "night_lamp",
+      "label": "N111 không điều khiển",
+      "source_option": "N111 không điều khiển",
+      "price_vnd": 55000,
+      "stock_status": "unknown",
+      "verified_features": {
+        "remote": false,
+        "clock": null
+      },
+      "dimensions": {},
+      "included_accessories": null,
+      "accessories_complete": false,
+      "evidence": "options[].name + options[].price"
+    },
+    {
+      "variant_id": "43259109011:e2-khong-dieu-khien",
+      "product_id": "43259109011",
+      "category": "night_lamp",
+      "label": "E2 không điều khiển",
+      "source_option": "E2 không điều khiển",
+      "price_vnd": 85000,
+      "stock_status": "unknown",
+      "verified_features": {
+        "remote": false,
+        "clock": null
+      },
+      "dimensions": {},
+      "included_accessories": null,
+      "accessories_complete": false,
+      "evidence": "options[].name + options[].price"
+    },
+    {
+      "variant_id": "51557076934:khong-khien-32cm",
+      "product_id": "51557076934",
+      "category": "study_lamp",
+      "label": "Không khiển 32cm",
+      "source_option": "Không khiển 32cm",
+      "price_vnd": 65000,
+      "stock_status": "unknown",
+      "verified_features": {
+        "remote": false,
+        "clock": null
+      },
+      "dimensions": {
+        "length_cm": 32
+      },
+      "included_accessories": null,
+      "accessories_complete": false,
+      "evidence": "options[].name + options[].price"
+    },
+    {
+      "variant_id": "51557076934:co-khien-32cm",
+      "product_id": "51557076934",
+      "category": "study_lamp",
+      "label": "Có khiển 32cm",
+      "source_option": "Có khiển 32cm",
+      "price_vnd": 85000,
+      "stock_status": "unknown",
+      "verified_features": {
+        "remote": true,
+        "clock": null
+      },
+      "dimensions": {
+        "length_cm": 32
+      },
+      "included_accessories": null,
+      "accessories_complete": false,
+      "evidence": "options[].name + options[].price"
+    },
+    {
+      "variant_id": "51557076934:khong-khien-42cm",
+      "product_id": "51557076934",
+      "category": "study_lamp",
+      "label": "Không khiển 42cm",
+      "source_option": "Không khiển 42cm",
+      "price_vnd": 95000,
+      "stock_status": "unknown",
+      "verified_features": {
+        "remote": false,
+        "clock": null
+      },
+      "dimensions": {
+        "length_cm": 42
+      },
+      "included_accessories": null,
+      "accessories_complete": false,
+      "evidence": "options[].name + options[].price"
+    },
+    {
+      "variant_id": "51557076934:co-khien-42cm",
+      "product_id": "51557076934",
+      "category": "study_lamp",
+      "label": "Có khiển 42cm",
+      "source_option": "Có khiển 42cm",
+      "price_vnd": 114750,
+      "stock_status": "unknown",
+      "verified_features": {
+        "remote": true,
+        "clock": null
+      },
+      "dimensions": {
+        "length_cm": 42
+      },
+      "included_accessories": null,
+      "accessories_complete": false,
+      "evidence": "options[].name + options[].price"
+    },
+    {
+      "variant_id": "53750701064:day-sac-32cm",
+      "product_id": "53750701064",
+      "category": "study_lamp",
+      "label": "Dây sạc 32cm",
+      "source_option": "Dây sạc 32cm",
+      "price_vnd": 75000,
+      "stock_status": "unknown",
+      "verified_features": {
+        "remote": null,
+        "clock": null
+      },
+      "dimensions": {
+        "length_cm": 32
+      },
+      "included_accessories": null,
+      "accessories_complete": false,
+      "evidence": "options[].name + options[].price"
+    },
+    {
+      "variant_id": "53750701064:day-sac-42cm",
+      "product_id": "53750701064",
+      "category": "study_lamp",
+      "label": "Dây sạc 42cm",
+      "source_option": "Dây sạc 42cm",
+      "price_vnd": 90000,
+      "stock_status": "unknown",
+      "verified_features": {
+        "remote": null,
+        "clock": null
+      },
+      "dimensions": {
+        "length_cm": 42
+      },
+      "included_accessories": null,
+      "accessories_complete": false,
+      "evidence": "options[].name + options[].price"
+    },
+    {
+      "variant_id": "53750701064:remote-32cm",
+      "product_id": "53750701064",
+      "category": "study_lamp",
+      "label": "Remote 32cm",
+      "source_option": "Remote 32cm",
+      "price_vnd": 95000,
+      "stock_status": "unknown",
+      "verified_features": {
+        "remote": true,
+        "clock": null
+      },
+      "dimensions": {
+        "length_cm": 32
+      },
+      "included_accessories": null,
+      "accessories_complete": false,
+      "evidence": "options[].name + options[].price"
+    },
+    {
+      "variant_id": "53750701064:remote-42cm",
+      "product_id": "53750701064",
+      "category": "study_lamp",
+      "label": "Remote 42cm",
+      "source_option": "Remote 42cm",
+      "price_vnd": 100000,
+      "stock_status": "unknown",
+      "verified_features": {
+        "remote": true,
+        "clock": null
+      },
+      "dimensions": {
+        "length_cm": 42
+      },
+      "included_accessories": null,
+      "accessories_complete": false,
+      "evidence": "options[].name + options[].price"
+    },
+    {
+      "variant_id": "53750701064:dong-ho-42cm",
+      "product_id": "53750701064",
+      "category": "study_lamp",
+      "label": "Đồng hồ 42cm",
+      "source_option": "Đồng hồ 42cm",
+      "price_vnd": 135150,
+      "stock_status": "unknown",
+      "verified_features": {
+        "remote": null,
+        "clock": true
+      },
+      "dimensions": {
+        "length_cm": 42
+      },
+      "included_accessories": null,
+      "accessories_complete": false,
+      "evidence": "options[].name + options[].price"
+    },
+    {
+      "variant_id": "53750701064:dong-ho-remote",
+      "product_id": "53750701064",
+      "category": "study_lamp",
+      "label": "Đồng hồ + Remote",
+      "source_option": "Đồng hồ + Remote",
+      "price_vnd": 152150,
+      "stock_status": "unknown",
+      "verified_features": {
+        "remote": true,
+        "clock": true
+      },
+      "dimensions": {},
+      "included_accessories": null,
+      "accessories_complete": false,
+      "evidence": "options[].name + options[].price"
+    },
+    {
+      "variant_id": "45057912094:pin-2400mah",
+      "product_id": "45057912094",
+      "category": "study_lamp",
+      "label": "Pin 2400mAh",
+      "source_option": "Pin 2400mAh",
+      "price_vnd": 221000,
+      "stock_status": "unknown",
+      "verified_features": {
+        "remote": null,
+        "clock": null,
+        "battery_mah": 2400
+      },
+      "dimensions": {},
+      "included_accessories": null,
+      "accessories_complete": false,
+      "evidence": "options[].name + options[].price"
+    },
+    {
+      "variant_id": "45057912094:pin-6000mah",
+      "product_id": "45057912094",
+      "category": "study_lamp",
+      "label": "Pin 6000mAh",
+      "source_option": "Pin 6000mAh",
+      "price_vnd": 238000,
+      "stock_status": "unknown",
+      "verified_features": {
+        "remote": null,
+        "clock": null,
+        "battery_mah": 6000
+      },
+      "dimensions": {},
+      "included_accessories": null,
+      "accessories_complete": false,
+      "evidence": "options[].name + options[].price"
+    },
+    {
+      "variant_id": "45057912094:co-dong-ho",
+      "product_id": "45057912094",
+      "category": "study_lamp",
+      "label": "Có đồng hồ",
+      "source_option": "Có đồng hồ",
+      "price_vnd": 255000,
+      "stock_status": "unknown",
+      "verified_features": {
+        "remote": null,
+        "clock": true
+      },
+      "dimensions": {},
+      "included_accessories": null,
+      "accessories_complete": false,
+      "evidence": "options[].name + options[].price"
+    },
+    {
+      "variant_id": "58106946232:default",
+      "product_id": "58106946232",
+      "category": "study_lamp",
+      "label": "Mặc định",
+      "source_option": "",
+      "price_vnd": 285000,
+      "stock_status": "unknown",
+      "verified_features": {
+        "remote": null,
+        "clock": null
+      },
+      "dimensions": {},
+      "included_accessories": null,
+      "accessories_complete": false,
+      "evidence": "product.price"
+    },
+    {
+      "variant_id": "54206937630:khong-remote",
+      "product_id": "54206937630",
+      "category": "study_lamp",
+      "label": "Không remote",
+      "source_option": "Không remote",
+      "price_vnd": 114750,
+      "stock_status": "unknown",
+      "verified_features": {
+        "remote": false,
+        "clock": null
+      },
+      "dimensions": {},
+      "included_accessories": null,
+      "accessories_complete": false,
+      "evidence": "options[].name + options[].price"
+    },
+    {
+      "variant_id": "54206937630:co-remote",
+      "product_id": "54206937630",
+      "category": "study_lamp",
+      "label": "Có remote",
+      "source_option": "Có remote",
+      "price_vnd": 153000,
+      "stock_status": "unknown",
+      "verified_features": {
+        "remote": true,
+        "clock": null
+      },
+      "dimensions": {},
+      "included_accessories": null,
+      "accessories_complete": false,
+      "evidence": "options[].name + options[].price"
+    },
+    {
+      "variant_id": "54206937630:dong-ho-khong-remote",
+      "product_id": "54206937630",
+      "category": "study_lamp",
+      "label": "Đồng hồ không remote",
+      "source_option": "Đồng hồ không remote",
+      "price_vnd": 153000,
+      "stock_status": "unknown",
+      "verified_features": {
+        "remote": false,
+        "clock": true
+      },
+      "dimensions": {},
+      "included_accessories": null,
+      "accessories_complete": false,
+      "evidence": "options[].name + options[].price"
+    },
+    {
+      "variant_id": "54206937630:dong-ho-co-remote",
+      "product_id": "54206937630",
+      "category": "study_lamp",
+      "label": "Đồng hồ có remote",
+      "source_option": "Đồng hồ có remote",
+      "price_vnd": 187000,
+      "stock_status": "unknown",
+      "verified_features": {
+        "remote": true,
+        "clock": true
+      },
+      "dimensions": {},
+      "included_accessories": null,
+      "accessories_complete": false,
+      "evidence": "options[].name + options[].price"
+    },
+    {
+      "variant_id": "54206937630:khong-remote-35cm",
+      "product_id": "54206937630",
+      "category": "study_lamp",
+      "label": "Không remote 35cm",
+      "source_option": "Không remote 35cm",
+      "price_vnd": 170000,
+      "stock_status": "unknown",
+      "verified_features": {
+        "remote": false,
+        "clock": null
+      },
+      "dimensions": {
+        "length_cm": 35
+      },
+      "included_accessories": null,
+      "accessories_complete": false,
+      "evidence": "options[].name + options[].price"
+    },
+    {
+      "variant_id": "54206937630:co-remote-35cm",
+      "product_id": "54206937630",
+      "category": "study_lamp",
+      "label": "Có remote 35cm",
+      "source_option": "Có remote 35cm",
+      "price_vnd": 187000,
+      "stock_status": "unknown",
+      "verified_features": {
+        "remote": true,
+        "clock": null
+      },
+      "dimensions": {
+        "length_cm": 35
+      },
+      "included_accessories": null,
+      "accessories_complete": false,
+      "evidence": "options[].name + options[].price"
+    },
+    {
+      "variant_id": "50657085406:khong-dong-ho",
+      "product_id": "50657085406",
+      "category": "study_lamp",
+      "label": "Không đồng hồ",
+      "source_option": "Không đồng hồ",
+      "price_vnd": 136000,
+      "stock_status": "unknown",
+      "verified_features": {
+        "remote": null,
+        "clock": false
+      },
+      "dimensions": {},
+      "included_accessories": null,
+      "accessories_complete": false,
+      "evidence": "options[].name + options[].price"
+    },
+    {
+      "variant_id": "50657085406:khong-dong-ho-remote",
+      "product_id": "50657085406",
+      "category": "study_lamp",
+      "label": "Không đồng hồ + Remote",
+      "source_option": "Không đồng hồ + Remote",
+      "price_vnd": 153000,
+      "stock_status": "unknown",
+      "verified_features": {
+        "remote": true,
+        "clock": false
+      },
+      "dimensions": {},
+      "included_accessories": null,
+      "accessories_complete": false,
+      "evidence": "options[].name + options[].price"
+    },
+    {
+      "variant_id": "50657085406:co-dong-ho",
+      "product_id": "50657085406",
+      "category": "study_lamp",
+      "label": "Có đồng hồ",
+      "source_option": "Có đồng hồ",
+      "price_vnd": 187000,
+      "stock_status": "unknown",
+      "verified_features": {
+        "remote": null,
+        "clock": true
+      },
+      "dimensions": {},
+      "included_accessories": null,
+      "accessories_complete": false,
+      "evidence": "options[].name + options[].price"
+    },
+    {
+      "variant_id": "50657085406:co-dong-ho-remote",
+      "product_id": "50657085406",
+      "category": "study_lamp",
+      "label": "Có đồng hồ + Remote",
+      "source_option": "Có đồng hồ + Remote",
+      "price_vnd": 204000,
+      "stock_status": "unknown",
+      "verified_features": {
+        "remote": true,
+        "clock": true
+      },
+      "dimensions": {},
+      "included_accessories": null,
+      "accessories_complete": false,
+      "evidence": "options[].name + options[].price"
+    },
+    {
+      "variant_id": "26294477380:den-kep-ban",
+      "product_id": "26294477380",
+      "category": "study_lamp",
+      "label": "Đèn kẹp bàn",
+      "source_option": "Đèn kẹp bàn",
+      "price_vnd": 144500,
+      "stock_status": "unknown",
+      "verified_features": {
+        "remote": null,
+        "clock": null
+      },
+      "dimensions": {},
+      "included_accessories": null,
+      "accessories_complete": false,
+      "evidence": "options[].name + options[].price"
+    },
+    {
+      "variant_id": "26294477380:den-kep-ban-nang-cap",
+      "product_id": "26294477380",
+      "category": "study_lamp",
+      "label": "Đèn kẹp bàn nâng cấp",
+      "source_option": "Đèn kẹp bàn nâng cấp",
+      "price_vnd": 144500,
+      "stock_status": "unknown",
+      "verified_features": {
+        "remote": null,
+        "clock": null
+      },
+      "dimensions": {},
+      "included_accessories": null,
+      "accessories_complete": false,
+      "evidence": "options[].name + options[].price"
+    },
+    {
+      "variant_id": "26294477380:cu-sac",
+      "product_id": "26294477380",
+      "category": "accessory",
+      "label": "Củ sạc",
+      "source_option": "Củ sạc",
+      "price_vnd": 60000,
+      "stock_status": "unknown",
+      "verified_features": {},
+      "dimensions": {},
+      "included_accessories": null,
+      "accessories_complete": false,
+      "evidence": "options[].name + options[].price"
+    },
+    {
+      "variant_id": "56106942229:default",
+      "product_id": "56106942229",
+      "category": "accessory",
+      "label": "Mặc định",
+      "source_option": "",
+      "price_vnd": 10000,
+      "stock_status": "unknown",
+      "verified_features": {},
+      "dimensions": {},
+      "included_accessories": null,
+      "accessories_complete": false,
+      "evidence": "product.price"
+    },
+    {
+      "variant_id": "45456953835:default",
+      "product_id": "45456953835",
+      "category": "accessory",
+      "label": "Mặc định",
+      "source_option": "",
+      "price_vnd": 15000,
+      "stock_status": "unknown",
+      "verified_features": {},
+      "dimensions": {},
+      "included_accessories": null,
+      "accessories_complete": false,
+      "evidence": "product.price"
+    },
+    {
+      "variant_id": "54757896611:cu-sac",
+      "product_id": "54757896611",
+      "category": "accessory",
+      "label": "Củ sạc",
+      "source_option": "Củ sạc",
+      "price_vnd": 45000,
+      "stock_status": "unknown",
+      "verified_features": {},
+      "dimensions": {},
+      "included_accessories": null,
+      "accessories_complete": false,
+      "evidence": "options[].name + options[].price"
+    },
+    {
+      "variant_id": "54757896611:cu-day-type-c",
+      "product_id": "54757896611",
+      "category": "accessory",
+      "label": "Củ + dây Type-C",
+      "source_option": "Củ + dây Type-C",
+      "price_vnd": 60000,
+      "stock_status": "unknown",
+      "verified_features": {},
+      "dimensions": {},
+      "included_accessories": null,
+      "accessories_complete": false,
+      "evidence": "options[].name + options[].price"
+    },
+    {
+      "variant_id": "54757896611:cu-day-iphone",
+      "product_id": "54757896611",
+      "category": "accessory",
+      "label": "Củ + dây iPhone",
+      "source_option": "Củ + dây iPhone",
+      "price_vnd": 70000,
+      "stock_status": "unknown",
+      "verified_features": {},
+      "dimensions": {},
+      "included_accessories": null,
+      "accessories_complete": false,
+      "evidence": "options[].name + options[].price"
+    }
+  ]
+}

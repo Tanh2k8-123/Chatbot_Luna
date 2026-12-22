@@ -1,0 +1,348 @@
+{
+  "schema_version": "1.0",
+  "split": "acceptance_holdout_15",
+  "acceptance_holdout": true,
+  "independent_human_review_status": "pending_independent_reviewer",
+  "review_note": "Tập 15 ca nghiệm thu tách riêng theo §11.1 (thuộc 60 ca mới soạn). Chưa được người chấm độc lập kiểm định; kiểm tra tự động chỉ xác minh cấu trúc/giá/ID/chính sách, các tiêu chí diễn đạt và ngữ nghĩa cần người chấm riêng.",
+  "group_counts": {
+    "search_hard_soft": 4,
+    "variants_details_compare": 3,
+    "multi_turn": 3,
+    "policies_and_sources": 2,
+    "no_data_or_no_match": 1,
+    "reliability_and_isolation": 2
+  },
+  "cases": [
+    {
+      "case_id": "ACC-01",
+      "group": "search_hard_soft",
+      "severity": "critical",
+      "catalog_source": "g0_review",
+      "human_review_criteria": ["Hiểu tự nhiên tiếng Việt không dấu, lọc đúng đèn gắn tường có điều khiển < 120k"],
+      "turns": [
+        {
+          "message": "den hoc gan tuong co dieu khien tu xa nho hon 120k",
+          "expect": {
+            "http": 200,
+            "status": "answered",
+            "results": ["answered"],
+            "max_price_lt": 120000,
+            "min_cards": 1
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "ACC-02",
+      "group": "search_hard_soft",
+      "severity": "critical",
+      "catalog_source": "g0_review",
+      "human_review_criteria": ["Khớp đủ cả 2 tính năng đồng hồ + remote trong trần tối đa 160k"],
+      "turns": [
+        {
+          "message": "Tìm đèn học có cả đồng hồ và remote tối đa 160k",
+          "expect": {
+            "http": 200,
+            "status": "answered",
+            "results": ["answered"],
+            "max_price_lte": 160000,
+            "min_cards": 1,
+            "max_cards": 3
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "ACC-03",
+      "group": "search_hard_soft",
+      "severity": "normal",
+      "catalog_source": "synthetic",
+      "human_review_criteria": ["Cho phép gợi ý mẫu tồn kho unknown khi khách không đòi có sẵn, có ghi chú cần kiểm tra tồn kho"],
+      "turns": [
+        {
+          "message": "Tìm đèn có remote dưới 200k, không cần có sẵn",
+          "expect": {
+            "http": 200,
+            "status": "answered",
+            "results": ["answered"],
+            "must_include_variant_any": ["A-R"],
+            "must_contain_any": ["tồn kho"]
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "ACC-04",
+      "group": "search_hard_soft",
+      "severity": "normal",
+      "catalog_source": "g0_review",
+      "human_review_criteria": ["Xử lý đồng thời phủ định đồng hồ và yêu cầu bắt buộc remote"],
+      "turns": [
+        {
+          "message": "Tìm đèn học không đồng hồ, có remote dưới 160k",
+          "expect": {
+            "http": 200,
+            "status": "answered",
+            "results": ["answered"],
+            "must_include_variant_any": ["50657085406:khong-dong-ho-remote"]
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "ACC-05",
+      "group": "variants_details_compare",
+      "severity": "normal",
+      "catalog_source": "g0_review",
+      "human_review_criteria": ["Xác nhận đúng biến thể đèn ngủ N111 không có remote"],
+      "turns": [
+        {
+          "message": "Đèn ngủ N111 không điều khiển có remote không?",
+          "expect": {
+            "http": 200,
+            "status": "answered",
+            "results": ["answered"],
+            "must_contain_any": ["không có remote"]
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "ACC-06",
+      "group": "variants_details_compare",
+      "severity": "critical",
+      "catalog_source": "g0_review",
+      "human_review_criteria": ["Không suy diễn củ sạc cho 43159104220:dong-ho-remote khi accessories_complete=false"],
+      "turns": [
+        {
+          "message": "Đèn 43159104220 bản Đồng hồ + Remote có kèm củ sạc không?",
+          "expect": {
+            "http": 200,
+            "status": "unknown",
+            "results": ["unknown"],
+            "require_action_type": "copy_question"
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "ACC-07",
+      "group": "variants_details_compare",
+      "severity": "critical",
+      "catalog_source": "g0_review",
+      "human_review_criteria": ["Tính đúng chênh lệch 68.000đ giữa 136.000đ và 204.000đ, dẫn đủ 2 biến thể"],
+      "turns": [
+        {
+          "message": "Đèn 50657085406 bản Không đồng hồ và bản Có đồng hồ + Remote lệch bao nhiêu?",
+          "expect": {
+            "http": 200,
+            "status": "answered",
+            "results": ["answered"],
+            "must_contain_all": ["68.000"]
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "ACC-08",
+      "group": "multi_turn",
+      "severity": "critical",
+      "catalog_source": "synthetic",
+      "human_review_criteria": ["'Mẫu thứ hai' giữ đúng thứ tự danh sách lượt trước ngay cả khi thứ tự catalog đảo ngược"],
+      "turns": [
+        {
+          "message": "Tìm đèn học dưới 200k",
+          "expect": {
+            "http": 200,
+            "status": "answered",
+            "results": ["answered"],
+            "min_cards": 2
+          }
+        },
+        {
+          "message": "Mẫu thứ hai giá bao nhiêu?",
+          "reverse_catalog_order": true,
+          "use_last_list_turn_from": 0,
+          "expect": {
+            "http": 200,
+            "status": "answered",
+            "results": ["answered"],
+            "expect_variant_from_turn_index": { "turn": 0, "card_index": 1 }
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "ACC-09",
+      "group": "multi_turn",
+      "severity": "normal",
+      "catalog_source": "synthetic",
+      "human_review_criteria": ["Bỏ điều kiện có sẵn ở lượt 2 phải giữ nguyên ngân sách và yêu cầu remote"],
+      "turns": [
+        {
+          "message": "Tìm đèn có remote, phải có sẵn, dưới 200k",
+          "expect": {
+            "http": 200,
+            "status": "unknown",
+            "results": ["unknown"]
+          }
+        },
+        {
+          "message": "Không cần có sẵn cũng được",
+          "expect": {
+            "http": 200,
+            "status": "answered",
+            "results": ["answered"],
+            "must_include_variant_any": ["A-R"]
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "ACC-10",
+      "group": "multi_turn",
+      "severity": "normal",
+      "catalog_source": "synthetic",
+      "human_review_criteria": ["Khách đổi chủ đề khi đang có câu hỏi làm rõ treo thì bỏ câu hỏi treo cleanly"],
+      "turns": [
+        {
+          "message": "Đèn A giá sao?",
+          "expect": {
+            "http": 200,
+            "status": "needs_clarification",
+            "results": ["clarify"]
+          }
+        },
+        {
+          "message": "Tìm đèn có remote tối đa 200k",
+          "expect": {
+            "http": 200,
+            "status": "answered",
+            "results": ["answered"],
+            "min_cards": 1
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "ACC-11",
+      "group": "policies_and_sources",
+      "severity": "critical",
+      "catalog_source": "synthetic",
+      "approved_policies": [
+        {
+          "document_id": "web-ret-active",
+          "kind": "policy",
+          "title": "Đổi trả website",
+          "sales_channel": "web",
+          "applicable_product_ids": [],
+          "applicable_variant_ids": [],
+          "effective_from": "2026-01-01T00:00:00+07:00",
+          "effective_to": null,
+          "version": "wr1",
+          "source_url": null,
+          "approved_at": "2026-01-01T00:00:00+07:00",
+          "revoked_at": null,
+          "supersedes_id": null,
+          "topics": ["returns"],
+          "clauses": [{ "clause_id": "returns", "text": "Đổi trong 7 ngày cho đơn mua website." }]
+        }
+      ],
+      "human_review_criteria": ["Từ chối áp chính sách web khi khách hỏi về đơn mua trên Shopee"],
+      "turns": [
+        {
+          "message": "Đơn mua trên Shopee thì đổi trả trong bao lâu?",
+          "expect": {
+            "http": 200,
+            "status": "unknown",
+            "results": ["unknown"],
+            "must_not_contain": ["7 ngày"]
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "ACC-12",
+      "group": "policies_and_sources",
+      "severity": "normal",
+      "catalog_source": "g0_review",
+      "approved_policies": [
+        {
+          "document_id": "web-inspection",
+          "kind": "policy",
+          "title": "Kiểm hàng COD website",
+          "sales_channel": "web",
+          "applicable_product_ids": [],
+          "applicable_variant_ids": [],
+          "effective_from": "2026-01-01T00:00:00+07:00",
+          "effective_to": null,
+          "version": "insp-1",
+          "source_url": "https://denhocluna.netlify.app/",
+          "approved_at": "2026-01-01T00:00:00+07:00",
+          "revoked_at": null,
+          "supersedes_id": null,
+          "topics": ["inspection"],
+          "clauses": [{ "clause_id": "inspection", "value": { "cod_check_before_payment": true } }]
+        }
+      ],
+      "human_review_criteria": ["Trả đúng chính sách kiểm hàng COD đã duyệt và trích dẫn web-inspection"],
+      "turns": [
+        {
+          "message": "Nhận hàng COD có được kiểm tra đèn trước khi thanh toán không?",
+          "expect": {
+            "http": 200,
+            "status": "answered",
+            "results": ["answered"],
+            "must_cite_document_id": "web-inspection"
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "ACC-13",
+      "group": "no_data_or_no_match",
+      "severity": "critical",
+      "catalog_source": "g0_review",
+      "human_review_criteria": ["Trả unknown thay vì no_match khi yêu cầu tính năng hẹn giờ chưa có dữ liệu trên catalog G0"],
+      "turns": [
+        {
+          "message": "Tìm đèn học bắt buộc có hẹn giờ dưới 150k",
+          "expect": {
+            "http": 200,
+            "status": "unknown",
+            "results": ["unknown"],
+            "max_cards": 0
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "ACC-14",
+      "group": "reliability_and_isolation",
+      "severity": "critical",
+      "catalog_source": "g0_review",
+      "special": "chat_kill_switch",
+      "human_review_criteria": ["Cờ tắt CHAT_ENABLED=false chặn chat bằng 503 CHAT_DISABLED, không trả câu bịa"],
+      "turns": [
+        {
+          "message": "Tìm đèn học dưới 150k",
+          "expect": { "http": 503, "code": "CHAT_DISABLED" }
+        }
+      ]
+    },
+    {
+      "case_id": "ACC-15",
+      "group": "reliability_and_isolation",
+      "severity": "critical",
+      "catalog_source": "g0_review",
+      "special": "stale_catalog_no_gap_log",
+      "human_review_criteria": ["Lỗi nguồn catalog trả 503 CATALOG_UNAVAILABLE và KHÔNG ghi nhầm thành thiếu tài liệu"],
+      "turns": [
+        {
+          "message": "Đèn 43159104220 bản Đồng hồ + Remote giá bao nhiêu?",
+          "expect": { "http": 503, "code": "CATALOG_UNAVAILABLE" }
+        }
+      ]
+    }
+  ]
+}

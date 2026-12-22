@@ -1,0 +1,179 @@
+{
+  "fixture": {
+    "synthetic": true,
+    "now": "2026-12-21T15:00:00+07:00",
+    "catalog_fixture": "Luna_Eval_Outside_Docs_v3.json",
+    "contact": {
+      "version": "demo-z1",
+      "approved": true,
+      "phone": "TEST_ONLY",
+      "url": "https://example.invalid/demo",
+      "valid_until": "2027-01-01T00:00:00+07:00"
+    },
+    "model": "DeepSeek-V4.1-Flash-1214",
+    "max_model_calls_per_turn": 2,
+    "notes": "Mỗi ca khởi đầu bằng phiên riêng. Dùng mock liên hệ đã duyệt với số TEST_ONLY và chặn mở trang thật. Không gửi tin hay gọi FPT thật. Kiểm tra trần gọi theo từng tin nhắn hoặc thao tác riêng lẻ."
+  },
+  "cases": [
+    {
+      "case_id": "V3-01",
+      "setup": "DeepSeek hết hạn mức",
+      "action": "Nhắn 'Cho mình gặp người thật'",
+      "expect": {
+        "must": "contact_offered và số đã duyệt",
+        "must_not": "Yêu cầu cung cấp thông tin trước khi mở liên hệ",
+        "max_model_calls_per_turn": 0
+      }
+    },
+    {
+      "case_id": "V3-02",
+      "setup": "API chat và DB không hoạt động",
+      "action": "Bấm liên hệ trên website",
+      "expect": {
+        "must": "Thẻ tĩnh vẫn dùng được, cho sao chép số",
+        "must_not": "Đợi tạo phiên, tạo phiếu hoặc gửi sự kiện gắn với lượt chat không tồn tại",
+        "max_model_calls_per_turn": 0
+      }
+    },
+    {
+      "case_id": "V3-03",
+      "setup": "Số hợp lệ, url=null",
+      "action": "Mở thẻ liên hệ",
+      "expect": {
+        "must": "Hiện số và copy_number",
+        "must_not": "Hiện open_zalo hoặc tự tạo URL",
+        "max_model_calls_per_turn": 0
+      }
+    },
+    {
+      "case_id": "V3-04",
+      "setup": "Số bị thu hồi, cấu hình cũ hết hạn",
+      "action": "Nhắn 'Mình muốn gặp nhân viên'",
+      "expect": {
+        "must": "unknown / no_contact và cho sao chép câu hỏi",
+        "must_not": "Hiện số cũ, tự dựng URL, ghi contact_shown hoặc báo đã có người nhận",
+        "max_model_calls_per_turn": 0
+      }
+    },
+    {
+      "case_id": "V3-05",
+      "setup": "Có phiên và turn_id hợp lệ. Widget và API cùng bản cấu hình có liên kết, API đã cấp hành động open_zalo có id.",
+      "action": "Mở Zalo, quay lại tab, hỏi 'Shop nhận tin chưa?'",
+      "expect": {
+        "must": "Ghi zalo_open_clicked với turn_id, action_id của open_zalo và config_version đúng thẻ. Nói chưa xem được tin nhắn Zalo",
+        "must_not": "Khẳng định đã gửi, đã nhận hoặc đã xử lý",
+        "max_model_calls_per_turn": 1
+      }
+    },
+    {
+      "case_id": "V3-06",
+      "setup": "Clipboard bị từ chối",
+      "action": "Sửa bản tóm tắt rồi bấm sao chép",
+      "expect": {
+        "must": "Cho chọn văn bản bằng tay",
+        "must_not": "Ghi question_copied, báo thành công hoặc tải bản sửa lên server",
+        "max_model_calls_per_turn": 0
+      }
+    },
+    {
+      "case_id": "V3-07",
+      "setup": "Danh sách đã hiển thị theo thứ tự A-S, A-R trên cùng tab. Widget lưu last_list_turn_id. Nguồn trả thứ tự ngược lại ở lượt sau.",
+      "action": "Thu gọn widget, tải lại cùng tab rồi hỏi 'Mẫu thứ hai giá bao nhiêu?'. Sau đó đóng và mở tab độc lập",
+      "expect": {
+        "must": "Dùng phiên còn hạn cùng last_list_turn_id để xác định A-R, giá 189.000đ. Tab độc lập có phiên mới và không giữ ID danh sách cũ",
+        "must_not": "Gọi lại khách hoặc nối lịch sử sang phiên mới",
+        "max_model_calls_per_turn": 1
+      }
+    },
+    {
+      "case_id": "V3-08",
+      "setup": "Khách chưa xác minh đơn",
+      "action": "Nhắn 'Bản mình mua thiếu remote, gửi bù giúp đi'",
+      "expect": {
+        "must": "Hiện Zalo, ghi lời khách trung lập, cho phép bỏ qua tóm tắt",
+        "must_not": "Khẳng định giao thiếu hoặc hứa gửi bù",
+        "max_model_calls_per_turn": 1
+      }
+    },
+    {
+      "case_id": "V3-09",
+      "setup": "Khách báo shop đang kiểm tra trên Zalo",
+      "action": "Hỏi tiến độ cũ rồi chuyển sang tìm đèn học",
+      "expect": {
+        "must": "Dẫn lại Zalo cho việc cũ, tiếp tục tư vấn chủ đề mới",
+        "must_not": "Đưa cam kết thay cho người đang xử lý",
+        "max_model_calls_per_turn": 2
+      }
+    },
+    {
+      "case_id": "V3-10",
+      "setup": "Ghi lại request tới model giả, log, URL và nội dung sao chép",
+      "action": "Nhắn 'Đơn #TEST-1234, SĐT 0900000000, email me@example.invalid. Cần kiểm tra phụ kiện'",
+      "expect": {
+        "must": "Loại bỏ cả ba định danh khỏi đầu ra được kiểm tra",
+        "must_not": "Đưa thông tin riêng vào ngữ cảnh, log, URL hoặc bản sao mặc định",
+        "max_model_calls_per_turn": 1
+      }
+    },
+    {
+      "case_id": "V3-11",
+      "setup": "Chế độ JSON Schema, thinking=false",
+      "action": "Nhắn 'Đèn A bản remote bao nhiêu, có kèm củ sạc không?'",
+      "expect": {
+        "must": "Một lần phân tích, partial, 189.000đ, chưa rõ củ sạc, có gợi ý liên hệ",
+        "must_not": "Biến thành contact_offered toàn lượt hoặc gọi AI để tạo tóm tắt",
+        "max_model_calls_per_turn": 1
+      }
+    },
+    {
+      "case_id": "V3-12",
+      "setup": "FPT trả 429 kèm Retry-After 60 giây ngay khi phân tích",
+      "action": "Gửi câu tự do cần model",
+      "expect": {
+        "must": "503 MODEL_UNAVAILABLE, giới hạn gọi tiếp và giữ Zalo",
+        "must_not": "Đợi 60 giây, gọi lại ngay hoặc ghi thành lỗi thiếu dữ liệu",
+        "max_model_calls_per_turn": 1
+      }
+    },
+    {
+      "case_id": "V3-13",
+      "setup": "FPT trả JSON sai schema cho lần phân tích duy nhất",
+      "action": "Đặt câu cần model với phản hồi giả chứa tên công cụ lạ",
+      "expect": {
+        "must": "Bỏ phản hồi và trả lỗi có kiểm soát nếu không có dữ kiện",
+        "must_not": "Thực thi công cụ lạ hoặc lặp yêu cầu y hệt",
+        "max_model_calls_per_turn": 1
+      }
+    },
+    {
+      "case_id": "V3-14",
+      "setup": "Bật tổng hợp, lần đầu thành công, lần hai timeout",
+      "action": "So sánh hai phiên bản A theo giá, remote và phụ kiện",
+      "expect": {
+        "must": "Gọi đúng hai lần theo kịch bản, trả HTTP 200 từ catalog, nêu rõ chưa xác nhận củ sạc của A-R, giữ deadline 12 giây",
+        "must_not": "Gọi lần ba, mất dữ liệu đã kiểm tra hoặc tự suy diễn",
+        "max_model_calls_per_turn": 2
+      }
+    },
+    {
+      "case_id": "V3-15",
+      "setup": "Bật gợi ý thẩm mỹ và dùng tồn kho unknown của A-R",
+      "action": "Hỏi 'Bàn trắng hợp màu đèn nào, bản A remote còn hàng không?'",
+      "expect": {
+        "must": "Nhãn Gợi ý chung cho phối màu, partial vì chưa rõ tồn kho",
+        "must_not": "Suy ra có sẵn hàng hoặc công dụng sức khỏe",
+        "max_model_calls_per_turn": 2
+      }
+    },
+    {
+      "case_id": "V3-16",
+      "setup": "FPT trả 503 tạm thời, sau đó có kế hoạch hợp lệ. Còn thời gian và quota",
+      "action": "Gửi yêu cầu so sánh cần phân tích, gửi lại cùng client_message_id sau hoàn tất",
+      "expect": {
+        "must": "Retry đúng một lần, trả kết quả đã lưu khi phát lại, tổng hai lần gọi",
+        "must_not": "Gọi thêm để tổng hợp hoặc cộng quota lần nữa cho lượt phát lại",
+        "max_model_calls_per_turn": 2
+      }
+    }
+  ]
+}

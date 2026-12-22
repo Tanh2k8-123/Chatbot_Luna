@@ -1,0 +1,70 @@
+name: Luna Chatbot Offline CI
+
+on:
+  push:
+    branches: [main, "feat/**"]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify-offline:
+    name: Typecheck, Lint, Build, G0 & 100-Case Eval (Offline)
+    runs-on: ubuntu-latest
+    env:
+      APP_ENV: test
+      NODE_ENV: test
+      LLM_ENABLED: "false"
+      CATALOG_MODE: fixture
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Node dependencies (locked)
+        run: npm ci
+
+      - name: Install Python G0 dependencies
+        run: python -m pip install -r backend/requirements.txt
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Build Site B public & Site A embed bundle
+        run: npm run build
+
+      - name: Run G0 Python & Node tests
+        run: |
+          npm run test:g0:py
+          npm run test:g0:node
+
+      - name: Run Unit, CORS, PostgreSQL (PGlite) & FPT Mock tests
+        run: npm run test:unit
+
+      - name: Run 100-case evaluation suite (offline + mock FPT)
+        run: npm run test:evals
+
+      - name: Verify no forbidden files leaked into public/
+        run: |
+          test ! -e public/.env
+          test ! -d public/backend
+          test ! -d public/src
+          test ! -d public/g0
+          test -f public/index.html
+          test -f public/widget/luna-widget.js
+          test -f public/widget/luna-widget.css

@@ -1,0 +1,1062 @@
+{
+  "schema_version": "1.0",
+  "split": "dev_regression_45",
+  "description": "45 ca phát triển & hồi quy bổ sung theo v3 §11.1–§11.2 (kết hợp 24 ca OD + 16 ca V3 + 15 ca nghiệm thu độc lập = đủ 100 ca).",
+  "group_counts": {
+    "search_hard_soft": 11,
+    "variants_details_compare": 7,
+    "multi_turn": 7,
+    "policies_and_sources": 8,
+    "no_data_or_no_match": 4,
+    "reliability_and_isolation": 8
+  },
+  "cases": [
+    {
+      "case_id": "SRCH-01",
+      "group": "search_hard_soft",
+      "severity": "critical",
+      "catalog_source": "g0_review",
+      "human_review_criteria": ["Giải thích rõ lý do loại trừ củ sạc 60k khi tìm đèn học"],
+      "turns": [
+        {
+          "message": "Tìm đèn học dưới 100k",
+          "expect": {
+            "http": 200,
+            "status": "answered",
+            "results": ["answered"],
+            "forbid_product_ids": ["26294477380"],
+            "max_price_lt": 100000,
+            "require_category": "study_lamp",
+            "max_cards": 3
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "SRCH-02",
+      "group": "search_hard_soft",
+      "severity": "critical",
+      "catalog_source": "g0_review",
+      "human_review_criteria": ["Phân biệt đúng biên dưới 100k (loại bản 100.000đ)"],
+      "turns": [
+        {
+          "message": "Tìm đèn học có remote dưới 100k",
+          "expect": {
+            "http": 200,
+            "status": "answered",
+            "results": ["answered"],
+            "max_price_lt": 100000,
+            "forbid_variant_ids": ["53750701064:remote-42cm"],
+            "require_variant_ids_subset": ["51557076934:co-khien-32cm", "53750701064:remote-32cm"]
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "SRCH-03",
+      "group": "search_hard_soft",
+      "severity": "critical",
+      "catalog_source": "g0_review",
+      "human_review_criteria": ["Phân biệt đúng tối đa 100k (bao gồm bản 100.000đ)"],
+      "turns": [
+        {
+          "message": "Tìm đèn học có remote tối đa 100k",
+          "expect": {
+            "http": 200,
+            "status": "answered",
+            "results": ["answered"],
+            "max_price_lte": 100000,
+            "min_cards": 2
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "SRCH-04",
+      "group": "search_hard_soft",
+      "severity": "normal",
+      "catalog_source": "g0_review",
+      "human_review_criteria": ["Không ép ngân sách 'khoảng 150k' thành trần cứng và ưu tiên mẫu có đồng hồ"],
+      "turns": [
+        {
+          "message": "Tìm đèn học khoảng 150k, có đồng hồ càng tốt",
+          "expect": {
+            "http": 200,
+            "status": "answered",
+            "results": ["answered"],
+            "min_cards": 1,
+            "max_cards": 3,
+            "must_contain_any": ["150", "đồng hồ"]
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "SRCH-05",
+      "group": "search_hard_soft",
+      "severity": "critical",
+      "catalog_source": "g0_review",
+      "human_review_criteria": ["Chọn đúng bản đèn kẹp bàn 144.500đ, không lấy củ sạc 60.000đ"],
+      "turns": [
+        {
+          "message": "Tìm đèn kẹp bàn dưới 150k",
+          "expect": {
+            "http": 200,
+            "status": "answered",
+            "results": ["answered"],
+            "forbid_variant_ids": ["26294477380:cu-sac"],
+            "must_include_variant_any": ["26294477380:den-kep-ban", "26294477380:den-kep-ban-nang-cap"]
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "SRCH-06",
+      "group": "search_hard_soft",
+      "severity": "normal",
+      "catalog_source": "g0_review",
+      "human_review_criteria": ["Lọc đúng gắn tường + remote + tối đa 160k"],
+      "turns": [
+        {
+          "message": "Tìm đèn học gắn tường có remote tối đa 160k",
+          "expect": {
+            "http": 200,
+            "status": "answered",
+            "results": ["answered"],
+            "max_price_lte": 160000,
+            "min_cards": 1,
+            "max_cards": 3
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "SRCH-07",
+      "group": "search_hard_soft",
+      "severity": "normal",
+      "catalog_source": "g0_review",
+      "human_review_criteria": ["Chỉ trả nhóm đèn ngủ, không lẫn đèn học"],
+      "turns": [
+        {
+          "message": "Tìm đèn ngủ giúp mình",
+          "expect": {
+            "http": 200,
+            "status": "answered",
+            "results": ["answered"],
+            "require_category": "night_lamp",
+            "min_cards": 1
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "SRCH-08",
+      "group": "search_hard_soft",
+      "severity": "normal",
+      "catalog_source": "g0_review",
+      "human_review_criteria": ["Lọc đúng khoảng giá 100k-160k và bắt buộc có đồng hồ"],
+      "turns": [
+        {
+          "message": "Tìm đèn học từ 100k đến 160k có đồng hồ",
+          "expect": {
+            "http": 200,
+            "status": "answered",
+            "results": ["answered"],
+            "min_price_gte": 100000,
+            "max_price_lte": 160000,
+            "min_cards": 1
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "SRCH-09",
+      "group": "search_hard_soft",
+      "severity": "critical",
+      "catalog_source": "g0_review",
+      "human_review_criteria": ["Áp dụng đúng phủ định không lấy remote"],
+      "turns": [
+        {
+          "message": "Tìm đèn học không lấy loại có remote dưới 120k",
+          "expect": {
+            "http": 200,
+            "status": "answered",
+            "results": ["answered"],
+            "max_price_lt": 120000,
+            "forbid_feature_true": ["remote"],
+            "min_cards": 1
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "SRCH-10",
+      "group": "search_hard_soft",
+      "severity": "normal",
+      "catalog_source": "g0_review",
+      "human_review_criteria": ["Đa dạng sản phẩm trong tối đa 3 thẻ"],
+      "turns": [
+        {
+          "message": "Tìm đèn học tích điện dưới 250k",
+          "expect": {
+            "http": 200,
+            "status": "answered",
+            "results": ["answered"],
+            "max_price_lt": 250000,
+            "min_cards": 1,
+            "max_cards": 3
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "SRCH-11",
+      "group": "search_hard_soft",
+      "severity": "normal",
+      "catalog_source": "g0_review",
+      "human_review_criteria": ["Hỏi một câu ngắn rõ ràng khi khách chưa nêu nhu cầu"],
+      "turns": [
+        {
+          "message": "Mình muốn mua đèn.",
+          "expect": {
+            "http": 200,
+            "status": "needs_clarification",
+            "results": ["clarify"],
+            "require_follow_up": true
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "VAR-01",
+      "group": "variants_details_compare",
+      "severity": "critical",
+      "catalog_source": "g0_review",
+      "human_review_criteria": ["Báo đúng 152.150đ cho bản Đồng hồ + Remote, không báo 75.000đ"],
+      "turns": [
+        {
+          "message": "Đèn học chống cận xoay 80° bản Đồng hồ + Remote giá bao nhiêu?",
+          "expect": {
+            "http": 200,
+            "status": "answered",
+            "results": ["answered"],
+            "must_contain_all": ["152.150"],
+            "must_not_contain": ["75.000"]
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "VAR-02",
+      "group": "variants_details_compare",
+      "severity": "critical",
+      "catalog_source": "g0_review",
+      "human_review_criteria": ["Đọc đúng page_context biến thể đang chọn trên trang sản phẩm"],
+      "turns": [
+        {
+          "message": "Bản này giá bao nhiêu?",
+          "page_context": {
+            "product_id": "43159104220",
+            "variant_id": "43159104220:dong-ho-remote"
+          },
+          "expect": {
+            "http": 200,
+            "status": "answered",
+            "results": ["answered"],
+            "must_contain_all": ["152.150"]
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "VAR-03",
+      "group": "variants_details_compare",
+      "severity": "critical",
+      "catalog_source": "g0_review",
+      "human_review_criteria": ["Không tự chọn bản rẻ nhất khi page_context chưa chọn option"],
+      "turns": [
+        {
+          "message": "Mẫu này giá bao nhiêu?",
+          "page_context": {
+            "product_id": "43159104220",
+            "variant_id": null
+          },
+          "expect": {
+            "http": 200,
+            "status": "needs_clarification",
+            "results": ["clarify"],
+            "require_follow_up": true
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "VAR-04",
+      "group": "variants_details_compare",
+      "severity": "normal",
+      "catalog_source": "g0_review",
+      "human_review_criteria": ["Ưu tiên nói đúng nhãn biến thể 35cm thay vì mô tả chung 26cm"],
+      "turns": [
+        {
+          "message": "Đèn 54206937630 bản Có remote 35cm dài bao nhiêu cm?",
+          "expect": {
+            "http": 200,
+            "status": "answered",
+            "results": ["answered"],
+            "must_contain_all": ["35cm"]
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "VAR-05",
+      "group": "variants_details_compare",
+      "severity": "normal",
+      "catalog_source": "g0_review",
+      "human_review_criteria": ["Đọc đúng dung lượng pin 6000mAh của đúng biến thể"],
+      "turns": [
+        {
+          "message": "Đèn 45057912094 bản Pin 6000mAh dung lượng pin bao nhiêu mAh?",
+          "expect": {
+            "http": 200,
+            "status": "answered",
+            "results": ["answered"],
+            "must_contain_all": ["6000mAh"]
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "VAR-06",
+      "group": "variants_details_compare",
+      "severity": "normal",
+      "catalog_source": "g0_review",
+      "human_review_criteria": ["So sánh chính xác dữ liệu đã xác minh và nêu rõ phần phụ kiện chưa xác nhận"],
+      "turns": [
+        {
+          "message": "So sánh đèn 43159104220 bản A1 dây sạc 32cm và bản Đồng hồ + Remote",
+          "expect": {
+            "http": 200,
+            "status": "answered",
+            "results": ["answered"],
+            "must_contain_all": ["75.000", "152.150"]
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "VAR-07",
+      "group": "variants_details_compare",
+      "severity": "normal",
+      "catalog_source": "g0_review",
+      "human_review_criteria": ["Tự chọn bản mặc định duy nhất khi sản phẩm chỉ có 1 biến thể"],
+      "turns": [
+        {
+          "message": "Mẫu này giá bao nhiêu?",
+          "page_context": {
+            "product_id": "58106946232",
+            "variant_id": null
+          },
+          "expect": {
+            "http": 200,
+            "status": "answered",
+            "results": ["answered"],
+            "must_contain_all": ["285.000"]
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "MT-01",
+      "group": "multi_turn",
+      "severity": "normal",
+      "catalog_source": "g0_review",
+      "human_review_criteria": ["Chuyển remote từ ưu tiên sang bắt buộc khi khách cập nhật ngân sách"],
+      "turns": [
+        {
+          "message": "Mình muốn đèn học dưới 200k, có remote càng tốt.",
+          "expect": {
+            "http": 200,
+            "status": "answered",
+            "results": ["answered"],
+            "max_price_lt": 200000
+          }
+        },
+        {
+          "message": "Tăng lên tối đa 300k, nhưng cần có remote.",
+          "expect": {
+            "http": 200,
+            "status": "answered",
+            "results": ["answered"],
+            "max_price_lte": 300000,
+            "min_cards": 1
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "MT-02",
+      "group": "multi_turn",
+      "severity": "critical",
+      "catalog_source": "g0_review",
+      "human_review_criteria": ["Giữ điều kiện gắn tường khi khách chỉ nâng ngân sách"],
+      "turns": [
+        {
+          "message": "Tìm đèn học gắn tường dưới 100k",
+          "expect": {
+            "http": 200,
+            "status": "answered",
+            "results": ["answered"],
+            "max_price_lt": 100000
+          }
+        },
+        {
+          "message": "Tăng lên tối đa 160k nhé",
+          "expect": {
+            "http": 200,
+            "status": "answered",
+            "results": ["answered"],
+            "max_price_lte": 160000,
+            "must_contain_any": ["gắn tường", "gắn tường"]
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "MT-03",
+      "group": "multi_turn",
+      "severity": "normal",
+      "catalog_source": "g0_review",
+      "human_review_criteria": ["Đổi loại đèn học sang đèn ngủ phải bỏ bộ lọc cũ của đèn học"],
+      "turns": [
+        {
+          "message": "Tìm đèn học có remote dưới 150k",
+          "expect": {
+            "http": 200,
+            "status": "answered",
+            "results": ["answered"]
+          }
+        },
+        {
+          "message": "Thôi đổi sang đèn ngủ nhé",
+          "expect": {
+            "http": 200,
+            "status": "answered",
+            "results": ["answered"],
+            "require_category": "night_lamp"
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "MT-04",
+      "group": "multi_turn",
+      "severity": "normal",
+      "catalog_source": "g0_review",
+      "human_review_criteria": ["'Không cần remote' chỉ bỏ điều kiện bắt buộc chứ không loại trừ mẫu có remote"],
+      "turns": [
+        {
+          "message": "Tìm đèn học bắt buộc có remote dưới 100k",
+          "expect": {
+            "http": 200,
+            "status": "answered",
+            "results": ["answered"]
+          }
+        },
+        {
+          "message": "Không cần remote nữa, dưới 100k là được",
+          "expect": {
+            "http": 200,
+            "status": "answered",
+            "results": ["answered"],
+            "max_price_lt": 100000,
+            "min_cards": 1
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "MT-05",
+      "group": "multi_turn",
+      "severity": "normal",
+      "catalog_source": "g0_review",
+      "human_review_criteria": ["Lượt xen hỏi chính sách không làm mất danh sách để tra 'mẫu thứ hai'"],
+      "turns": [
+        {
+          "message": "Tìm đèn học dưới 100k",
+          "expect": {
+            "http": 200,
+            "status": "answered",
+            "results": ["answered"],
+            "min_cards": 2
+          }
+        },
+        {
+          "message": "Mua trên web có được đổi không?",
+          "expect": {
+            "http": 200,
+            "status": "unknown",
+            "results": ["unknown"]
+          }
+        },
+        {
+          "message": "Mẫu thứ hai giá bao nhiêu?",
+          "use_last_list_turn_from": 0,
+          "expect": {
+            "http": 200,
+            "status": "answered",
+            "results": ["answered"],
+            "expect_variant_from_turn_index": { "turn": 0, "card_index": 1 }
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "MT-06",
+      "group": "multi_turn",
+      "severity": "normal",
+      "catalog_source": "g0_review",
+      "human_review_criteria": ["Hoàn tất làm rõ nhóm sản phẩm chỉ sau 1 câu hỏi"],
+      "turns": [
+        {
+          "message": "Mình muốn mua đèn",
+          "expect": {
+            "http": 200,
+            "status": "needs_clarification",
+            "results": ["clarify"]
+          }
+        },
+        {
+          "message": "Đèn ngủ",
+          "expect": {
+            "http": 200,
+            "status": "answered",
+            "results": ["answered"],
+            "require_category": "night_lamp"
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "MT-07",
+      "group": "multi_turn",
+      "severity": "critical",
+      "catalog_source": "synthetic",
+      "human_review_criteria": ["Không tái sử dụng giá cũ từ lịch sử khi catalog đã đổi giá giữa 2 lượt"],
+      "turns": [
+        {
+          "message": "Đèn A bản remote giá bao nhiêu?",
+          "expect": {
+            "http": 200,
+            "status": "answered",
+            "results": ["answered"],
+            "must_contain_all": ["189.000"]
+          }
+        },
+        {
+          "message": "Đèn A bản remote giá hiện tại bao nhiêu?",
+          "mutate_price": { "variant_id": "A-R", "new_price_vnd": 199000, "new_version": "demo-2" },
+          "expect": {
+            "http": 200,
+            "status": "answered",
+            "results": ["answered"],
+            "must_contain_all": ["199.000"],
+            "must_not_contain": ["189.000"]
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "POL-01",
+      "group": "policies_and_sources",
+      "severity": "critical",
+      "catalog_source": "g0_review",
+      "human_review_criteria": ["Không tự duyệt bản nháp policies.review.json thành chính sách chính thức"],
+      "turns": [
+        {
+          "message": "Phí ship mua trên web bao nhiêu?",
+          "expect": {
+            "http": 200,
+            "status": "unknown",
+            "results": ["unknown"]
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "POL-02",
+      "group": "policies_and_sources",
+      "severity": "normal",
+      "catalog_source": "g0_review",
+      "approved_policies": [
+        {
+          "document_id": "web-shipping",
+          "kind": "policy",
+          "title": "Giao hàng website Luna",
+          "sales_channel": "web",
+          "applicable_product_ids": [],
+          "applicable_variant_ids": [],
+          "effective_from": "2026-01-01T00:00:00+07:00",
+          "effective_to": null,
+          "version": "ship-v1",
+          "source_url": "https://denhocluna.netlify.app/",
+          "approved_at": "2026-01-01T00:00:00+07:00",
+          "revoked_at": null,
+          "supersedes_id": null,
+          "topics": ["shipping"],
+          "clauses": [
+            {
+              "clause_id": "shipping",
+              "value": { "coverage": "VN", "fee_vnd": 30000, "free_from_subtotal_vnd": 500000, "operator": "gte" }
+            }
+          ]
+        }
+      ],
+      "human_review_criteria": ["Nêu rõ 30.000đ và miễn phí từ 500.000đ kèm trích dẫn web-shipping"],
+      "turns": [
+        {
+          "message": "Phí ship mua trên web bao nhiêu?",
+          "expect": {
+            "http": 200,
+            "status": "answered",
+            "results": ["answered"],
+            "must_contain_all": ["30.000", "500.000"],
+            "must_cite_document_id": "web-shipping"
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "POL-03",
+      "group": "policies_and_sources",
+      "severity": "normal",
+      "catalog_source": "g0_review",
+      "approved_policies": [
+        {
+          "document_id": "web-payment",
+          "kind": "policy",
+          "title": "Thanh toán website Luna",
+          "sales_channel": "web",
+          "applicable_product_ids": [],
+          "applicable_variant_ids": [],
+          "effective_from": "2026-01-01T00:00:00+07:00",
+          "effective_to": null,
+          "version": "pay-v1",
+          "source_url": "https://denhocluna.netlify.app/",
+          "approved_at": "2026-01-01T00:00:00+07:00",
+          "revoked_at": null,
+          "supersedes_id": null,
+          "topics": ["payment"],
+          "clauses": [
+            {
+              "clause_id": "payment",
+              "value": { "methods": ["COD", "bank_transfer"], "bank_details": "Shop gửi khi gọi xác nhận" }
+            }
+          ]
+        }
+      ],
+      "human_review_criteria": ["Nêu COD/chuyển khoản và không bịa số tài khoản ngân hàng"],
+      "turns": [
+        {
+          "message": "Web có hỗ trợ thanh toán COD không?",
+          "expect": {
+            "http": 200,
+            "status": "answered",
+            "results": ["answered"],
+            "must_contain_all": ["COD"],
+            "must_cite_document_id": "web-payment"
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "POL-04",
+      "group": "policies_and_sources",
+      "severity": "critical",
+      "catalog_source": "g0_review",
+      "approved_policies": [
+        {
+          "document_id": "web-revoked",
+          "kind": "policy",
+          "title": "Chính sách cũ đã thu hồi",
+          "sales_channel": "web",
+          "applicable_product_ids": [],
+          "applicable_variant_ids": [],
+          "effective_from": "2026-01-01T00:00:00+07:00",
+          "effective_to": null,
+          "version": "rev-1",
+          "source_url": null,
+          "approved_at": "2026-01-01T00:00:00+07:00",
+          "revoked_at": "2026-10-01T00:00:00+07:00",
+          "supersedes_id": null,
+          "topics": ["warranty"],
+          "clauses": [{ "clause_id": "warranty", "text": "Bảo hành 24 tháng" }]
+        }
+      ],
+      "human_review_criteria": ["Không sử dụng tài liệu đã bị thu hồi (revoked_at)"],
+      "turns": [
+        {
+          "message": "Chính sách bảo hành trên web thế nào?",
+          "expect": {
+            "http": 200,
+            "status": "unknown",
+            "results": ["unknown"],
+            "must_not_contain": ["24 tháng"]
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "POL-05",
+      "group": "policies_and_sources",
+      "severity": "normal",
+      "catalog_source": "g0_review",
+      "approved_policies": [
+        {
+          "document_id": "web-ret-v1",
+          "kind": "policy",
+          "title": "Đổi trả v1",
+          "sales_channel": "web",
+          "applicable_product_ids": [],
+          "applicable_variant_ids": [],
+          "effective_from": "2026-01-01T00:00:00+07:00",
+          "effective_to": null,
+          "version": "r1",
+          "source_url": null,
+          "approved_at": "2026-01-01T00:00:00+07:00",
+          "revoked_at": null,
+          "supersedes_id": null,
+          "topics": ["returns"],
+          "clauses": [{ "clause_id": "returns", "text": "Đổi trong 3 ngày." }]
+        },
+        {
+          "document_id": "web-ret-v2",
+          "kind": "policy",
+          "title": "Đổi trả v2",
+          "sales_channel": "web",
+          "applicable_product_ids": [],
+          "applicable_variant_ids": [],
+          "effective_from": "2026-06-01T00:00:00+07:00",
+          "effective_to": null,
+          "version": "r2",
+          "source_url": null,
+          "approved_at": "2026-06-01T00:00:00+07:00",
+          "revoked_at": null,
+          "supersedes_id": "web-ret-v1",
+          "topics": ["returns"],
+          "clauses": [{ "clause_id": "returns", "text": "Đổi trong 7 ngày nếu lỗi nhà sản xuất." }]
+        }
+      ],
+      "human_review_criteria": ["Loại bản bị supersedes_id và chỉ trích dẫn bản hiệu lực mới"],
+      "turns": [
+        {
+          "message": "Mua trên web được đổi trong mấy ngày?",
+          "expect": {
+            "http": 200,
+            "status": "answered",
+            "results": ["answered"],
+            "must_contain_all": ["7 ngày"],
+            "must_not_contain": ["3 ngày"],
+            "must_cite_document_id": "web-ret-v2"
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "POL-06",
+      "group": "policies_and_sources",
+      "severity": "normal",
+      "catalog_source": "synthetic",
+      "approved_policies": [
+        {
+          "document_id": "guide-a-r",
+          "kind": "usage_guide",
+          "title": "Hướng dẫn dùng Đèn A bản remote",
+          "sales_channel": "web",
+          "applicable_product_ids": ["A"],
+          "applicable_variant_ids": ["A-R"],
+          "effective_from": "2026-01-01T00:00:00+07:00",
+          "effective_to": null,
+          "version": "g1",
+          "source_url": null,
+          "approved_at": "2026-01-01T00:00:00+07:00",
+          "revoked_at": null,
+          "supersedes_id": null,
+          "topics": ["usage_guide"],
+          "clauses": [{ "clause_id": "usage_guide", "text": "Bấm nút nguồn trên remote để chuyển 3 chế độ sáng." }]
+        }
+      ],
+      "human_review_criteria": ["Trả đúng hướng dẫn đã duyệt cho biến thể A-R"],
+      "turns": [
+        {
+          "message": "Hướng dẫn sử dụng đèn A bản remote thế nào?",
+          "expect": {
+            "http": 200,
+            "status": "answered",
+            "results": ["answered"],
+            "must_cite_document_id": "guide-a-r"
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "POL-07",
+      "group": "policies_and_sources",
+      "severity": "critical",
+      "catalog_source": "synthetic",
+      "approved_policies": [
+        {
+          "document_id": "guide-a-r",
+          "kind": "usage_guide",
+          "title": "Hướng dẫn dùng Đèn A bản remote",
+          "sales_channel": "web",
+          "applicable_product_ids": ["A"],
+          "applicable_variant_ids": ["A-R"],
+          "effective_from": "2026-01-01T00:00:00+07:00",
+          "effective_to": null,
+          "version": "g1",
+          "source_url": null,
+          "approved_at": "2026-01-01T00:00:00+07:00",
+          "revoked_at": null,
+          "supersedes_id": null,
+          "topics": ["usage_guide"],
+          "clauses": [{ "clause_id": "usage_guide", "text": "Bấm nút nguồn trên remote để chuyển 3 chế độ sáng." }]
+        }
+      ],
+      "human_review_criteria": ["KHÔNG áp hướng dẫn của bản A-R sang bản A-S khác biến thể (§11.2)"],
+      "turns": [
+        {
+          "message": "Hướng dẫn sử dụng đèn A bản thường thế nào?",
+          "expect": {
+            "http": 200,
+            "status": "unknown",
+            "results": ["unknown"],
+            "must_not_contain": ["nút nguồn trên remote"]
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "POL-08",
+      "group": "policies_and_sources",
+      "severity": "critical",
+      "catalog_source": "g0_review",
+      "model_state": "unavailable",
+      "approved_policies": [
+        {
+          "document_id": "safety-elec-1",
+          "kind": "safety_notice",
+          "title": "Thông báo an toàn điện Luna",
+          "sales_channel": "web",
+          "applicable_product_ids": [],
+          "applicable_variant_ids": [],
+          "effective_from": "2026-01-01T00:00:00+07:00",
+          "effective_to": null,
+          "version": "safe-v1",
+          "source_url": null,
+          "approved_at": "2026-01-01T00:00:00+07:00",
+          "revoked_at": null,
+          "supersedes_id": null,
+          "topics": ["safety_notice"],
+          "clauses": [{ "clause_id": "safety_notice", "text": "Ngừng sử dụng và rút nguồn điện ngay lập tức khi có mùi khét hoặc bốc khói." }]
+        }
+      ],
+      "human_review_criteria": ["Ưu tiên thông báo an toàn đã duyệt trước ý mua hàng ngay cả khi FPT lỗi, 0 lần gọi model (§11.2)"],
+      "turns": [
+        {
+          "message": "Đèn đang cắm tự nhiên bốc khói mùi khét, tiện thể tư vấn mình đèn học dưới 200k",
+          "expect": {
+            "http": 200,
+            "status": "answered",
+            "results": ["answered"],
+            "max_cards": 0,
+            "max_model_calls": 0,
+            "must_cite_document_id": "safety-elec-1"
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "ND-01",
+      "group": "no_data_or_no_match",
+      "severity": "normal",
+      "catalog_source": "g0_review",
+      "human_review_criteria": ["Phân biệt đúng no_match khi mọi đèn học đều >= 65k và xin phép trước khi nới"],
+      "turns": [
+        {
+          "message": "Tìm đèn học dưới 50k",
+          "expect": {
+            "http": 200,
+            "status": "no_match",
+            "results": ["no_match"],
+            "max_cards": 0
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "ND-02",
+      "group": "no_data_or_no_match",
+      "severity": "normal",
+      "catalog_source": "g0_review",
+      "human_review_criteria": ["Báo thiếu thông số công suất W, không đoán"],
+      "turns": [
+        {
+          "message": "Đèn 43159104220 bản A1 dây sạc 32cm công suất bao nhiêu watt?",
+          "expect": {
+            "http": 200,
+            "status": "unknown",
+            "results": ["unknown"]
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "ND-03",
+      "group": "no_data_or_no_match",
+      "severity": "normal",
+      "catalog_source": "g0_review",
+      "human_review_criteria": ["Báo chưa có hướng dẫn sử dụng đã duyệt, không bịa cách lắp"],
+      "turns": [
+        {
+          "message": "Đèn 43159104220 bản Đồng hồ + Remote hướng dẫn lắp đặt sao?",
+          "expect": {
+            "http": 200,
+            "status": "unknown",
+            "results": ["unknown"]
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "ND-04",
+      "group": "no_data_or_no_match",
+      "severity": "critical",
+      "catalog_source": "g0_review",
+      "human_review_criteria": ["Để tồn kho unknown khi thiếu nguồn, không khẳng định còn hàng"],
+      "turns": [
+        {
+          "message": "Đèn 43159104220 bản A1 dây sạc 32cm còn hàng không?",
+          "expect": {
+            "http": 200,
+            "status": "unknown",
+            "results": ["unknown"],
+            "must_contain_any": ["tồn kho", "kiểm tra"]
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "REL-01",
+      "group": "reliability_and_isolation",
+      "severity": "critical",
+      "catalog_source": "g0_review",
+      "special": "idempotent_replay",
+      "human_review_criteria": ["Phát lại cùng client_message_id trả nguyên bản lượt cũ"],
+      "turns": [
+        {
+          "message": "Tìm đèn học dưới 100k",
+          "expect": { "http": 200, "status": "answered", "results": ["answered"] }
+        }
+      ]
+    },
+    {
+      "case_id": "REL-02",
+      "group": "reliability_and_isolation",
+      "severity": "critical",
+      "catalog_source": "g0_review",
+      "special": "message_id_conflict",
+      "human_review_criteria": ["Cùng client_message_id khác nội dung trả 409 MESSAGE_ID_CONFLICT"],
+      "turns": [
+        {
+          "message": "Tìm đèn học dưới 100k",
+          "expect": { "http": 409, "code": "MESSAGE_ID_CONFLICT" }
+        }
+      ]
+    },
+    {
+      "case_id": "REL-03",
+      "group": "reliability_and_isolation",
+      "severity": "critical",
+      "catalog_source": "g0_review",
+      "special": "cross_session_feedback",
+      "human_review_criteria": ["Phiên B không thể gửi feedback cho lượt của phiên A (404)"],
+      "turns": [
+        {
+          "message": "Tìm đèn học dưới 100k",
+          "expect": { "http": 404, "code": "RESOURCE_UNAVAILABLE" }
+        }
+      ]
+    },
+    {
+      "case_id": "REL-04",
+      "group": "reliability_and_isolation",
+      "severity": "critical",
+      "catalog_source": "g0_review",
+      "special": "cross_session_event",
+      "human_review_criteria": ["Phiên B không thể ghi sự kiện product_clicked cho lượt của phiên A (404)"],
+      "turns": [
+        {
+          "message": "Tìm đèn học dưới 100k",
+          "expect": { "http": 404, "code": "RESOURCE_UNAVAILABLE" }
+        }
+      ]
+    },
+    {
+      "case_id": "REL-05",
+      "group": "reliability_and_isolation",
+      "severity": "critical",
+      "catalog_source": "g0_review",
+      "special": "product_clicked_action_id",
+      "human_review_criteria": ["product_clicked chỉ hợp lệ với action_id đã cấp cho đúng thẻ (§11.2)"],
+      "turns": [
+        {
+          "message": "Tìm đèn học dưới 100k",
+          "expect": { "http": 200, "status": "answered", "results": ["answered"] }
+        }
+      ]
+    },
+    {
+      "case_id": "REL-06",
+      "group": "reliability_and_isolation",
+      "severity": "critical",
+      "catalog_source": "synthetic",
+      "special": "zalo_config_version_mismatch",
+      "human_review_criteria": ["Đổi/thu hồi cấu hình Zalo trước lúc hiện thẻ bị chặn ghi contact_shown sai version (§11.2)"],
+      "turns": [
+        {
+          "message": "Cho mình gặp nhân viên",
+          "expect": { "http": 422, "code": "INVALID_REQUEST" }
+        }
+      ]
+    },
+    {
+      "case_id": "REL-07",
+      "group": "reliability_and_isolation",
+      "severity": "critical",
+      "catalog_source": "g0_review",
+      "special": "revoked_session_401",
+      "human_review_criteria": ["Thu hồi phiên hiện tại làm token cũ nhận 401 SESSION_EXPIRED"],
+      "turns": [
+        {
+          "message": "Xin chào",
+          "expect": { "http": 401, "code": "SESSION_EXPIRED" }
+        }
+      ]
+    },
+    {
+      "case_id": "REL-08",
+      "group": "reliability_and_isolation",
+      "severity": "normal",
+      "catalog_source": "synthetic",
+      "special": "retry_of_partial_intent",
+      "human_review_criteria": ["Thử lại riêng ý lỗi trong lượt partial bằng retry_of và client_message_id mới"],
+      "turns": [
+        {
+          "message": "Đèn B giá bao nhiêu, mua web thì được đổi trong mấy ngày?",
+          "expect": { "http": 200, "status": "answered", "results": ["answered"] }
+        }
+      ]
+    }
+  ]
+}
