@@ -1,16 +1,21 @@
-/* Luna Chatbot Widget — Đồng bộ phong cách Luna (https://denhocluna.netlify.app/)
+/* Luna Chatbot Widget v2 — Đồng bộ Concept 3 (Ivory #FAF6EC · Espresso #4A2E1F · Golden #C89A48)
+   Tham chiếu chuẩn Apple Support / Intercom Fin / Shopify Inbox / Notion AI.
    Tách biệt namespace .luna-chat-* để không xung đột CSS hay giỏ hàng Site A. */
 
 :root {
-  --luna-bg: #ece6de;
+  --luna-bg: #faf6ec;
   --luna-card: #ffffff;
-  --luna-stone: #f6f3ee;
-  --luna-ink: #171615;
-  --luna-mut: #6c645b;
-  --luna-line: #dcd3c7;
-  --luna-gold: #b08d57;
-  --luna-gold-ink: #86632f;
-  --luna-danger: #b23a26;
+  --luna-stone: #f3ece0;
+  --luna-stone-deep: #eae0ce;
+  --luna-ink: #4a2e1f;
+  --luna-ink-deep: #362015;
+  --luna-mut: #745d4e;
+  --luna-line: #e3d7c3;
+  --luna-gold: #c89a48;
+  --luna-gold-cta: #a87c2f;
+  --luna-gold-ink: #8c621d;
+  --luna-danger: #b8422b;
+  --luna-online: #6c9a4e;
   --luna-font: "Be Vietnam Pro", system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --luna-serif: "Playfair Display", Georgia, "Times New Roman", serif;
 }
@@ -32,6 +37,7 @@
   color: var(--luna-ink);
   font-size: 14px;
   line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
 }
 
 .luna-chat-root *,
@@ -41,22 +47,96 @@
 }
 
 .luna-chat-root :where(button, a, input, textarea):focus-visible {
-  outline: 3px solid var(--luna-gold-ink);
+  outline: 2.5px solid var(--luna-gold);
   outline-offset: 2px;
 }
 
-/* Launcher FAB — luôn nằm phía trên thanh mua hàng cố định ở cả desktop và mobile (z-index 45, dưới cart drawer 50) */
-.luna-chat-launcher {
+/* ============================================================================
+   1. FLOATING LAUNCHER ICON & PROACTIVE TOOLTIP
+   ============================================================================ */
+.luna-chat-launcher-wrap {
   position: fixed;
   right: 20px;
-  bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+  bottom: calc(86px + env(safe-area-inset-bottom, 0px));
   z-index: 45;
-  display: inline-flex;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 10px;
+  pointer-events: none;
+}
+
+.luna-chat-launcher-wrap > * {
+  pointer-events: auto;
+}
+
+/* Proactive one-time greeting tooltip (Desktop only, dismissible) */
+.luna-chat-proactive {
+  display: flex;
   align-items: center;
   gap: 8px;
-  min-block-size: 46px;
-  padding: 0 18px;
-  border: 1px solid rgba(176, 141, 87, 0.45);
+  max-width: 268px;
+  padding: 9px 10px 9px 14px;
+  border: 1px solid var(--luna-line);
+  border-radius: 16px 16px 4px 16px;
+  background: var(--luna-card);
+  color: var(--luna-ink);
+  font-size: 13px;
+  font-weight: 500;
+  box-shadow: 0 12px 32px rgba(74, 46, 31, 0.14);
+  animation: luna-pop-in 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.luna-chat-proactive[hidden] {
+  display: none;
+}
+
+.luna-chat-proactive-btn {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: var(--luna-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.luna-chat-proactive-btn:hover {
+  color: var(--luna-gold-ink);
+}
+
+.luna-chat-proactive-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--luna-mut);
+  font-size: 16px;
+  line-height: 1;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.luna-chat-proactive-close:hover {
+  background: var(--luna-stone);
+  color: var(--luna-ink);
+}
+
+/* Compact circular Espresso-Gold floating icon; smoothly expands to "Hỏi Luna" pill on desktop hover */
+.luna-chat-launcher {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  min-inline-size: 52px;
+  block-size: 52px;
+  padding: 0 13px;
+  border: 1.5px solid rgba(200, 154, 72, 0.78);
   border-radius: 999px;
   background: var(--luna-ink);
   color: #fff;
@@ -65,36 +145,127 @@
   font-weight: 600;
   letter-spacing: 0.01em;
   cursor: pointer;
-  box-shadow: 0 12px 32px rgba(23, 22, 21, 0.22);
-  transition: transform 0.16s ease, background-color 0.16s ease;
+  box-shadow: 0 12px 30px rgba(74, 46, 31, 0.28);
+  transition:
+    transform 0.2s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.2s ease,
+    box-shadow 0.2s ease,
+    padding 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+    gap 0.24s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .luna-chat-launcher:hover {
-  background: #2b2926;
-  transform: translateY(-1px);
+  background: var(--luna-ink-deep);
+  transform: translateY(-2px);
+  box-shadow: 0 16px 36px rgba(74, 46, 31, 0.34);
 }
 
-.luna-chat-launcher-dot {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: var(--luna-gold);
+.luna-chat-launcher.is-active {
+  box-shadow:
+    0 0 0 4px rgba(200, 154, 72, 0.24),
+    0 12px 30px rgba(74, 46, 31, 0.28);
+}
+
+.luna-chat-launcher-icon {
+  width: 24px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   flex-shrink: 0;
 }
 
-/* Non-modal native <dialog>: KHÔNG gán display ngoài [open]! */
+.luna-chat-launcher-icon svg {
+  width: 24px;
+  height: 24px;
+  display: block;
+}
+
+.luna-chat-launcher-label {
+  display: inline-block;
+  max-width: 0;
+  opacity: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  transition:
+    max-width 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 0.18s ease;
+}
+
+@media (hover: hover) and (min-width: 641px) {
+  .luna-chat-launcher:hover,
+  .luna-chat-launcher:focus-visible {
+    gap: 8px;
+    padding: 0 18px 0 14px;
+  }
+
+  .luna-chat-launcher:hover .luna-chat-launcher-label,
+  .luna-chat-launcher:focus-visible .luna-chat-launcher-label {
+    max-width: 110px;
+    opacity: 1;
+  }
+}
+
+.luna-launcher-badge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 999px;
+  border: 2px solid var(--luna-bg);
+  background: var(--luna-gold);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  display: grid;
+  place-items: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.luna-launcher-badge[hidden] {
+  display: none;
+}
+
+/* Mobile backdrop scrim for bottom sheet */
+.luna-chat-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 46;
+  background: rgba(54, 32, 21, 0.42);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.22s ease;
+}
+
+.luna-chat-backdrop.is-open {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+@media (min-width: 641px) {
+  .luna-chat-backdrop {
+    display: none;
+  }
+}
+
+/* ============================================================================
+   2. CHAT DIALOG PANEL (Desktop Floating Card & Mobile Bottom Sheet)
+   Non-modal native <dialog>: KHÔNG gán display ngoài [open]!
+   ============================================================================ */
 dialog.luna-chat-dialog {
   margin: 0;
   padding: 0;
   border: 1px solid var(--luna-line);
-  border-radius: 20px;
+  border-radius: 22px;
   background: var(--luna-card);
   color: var(--luna-ink);
-  box-shadow: 0 24px 64px rgba(23, 22, 21, 0.22);
+  box-shadow: 0 24px 64px rgba(54, 32, 21, 0.22);
   position: fixed;
-  inset: auto 20px calc(140px + env(safe-area-inset-bottom, 0px)) auto;
-  width: min(410px, calc(100vw - 24px));
-  height: min(600px, calc(100dvh - 160px));
+  inset: auto 20px calc(150px + env(safe-area-inset-bottom, 0px)) auto;
+  width: min(396px, calc(100vw - 24px));
+  height: min(610px, calc(100dvh - 170px));
   z-index: 48;
   overflow: hidden;
   overscroll-behavior: contain;
@@ -103,30 +274,61 @@ dialog.luna-chat-dialog {
 dialog.luna-chat-dialog[open] {
   display: flex;
   flex-direction: column;
+  animation: luna-dialog-in 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+.luna-sheet-handle {
+  display: none;
+}
+
+/* Header */
 .luna-chat-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 14px 16px;
-  background: var(--luna-stone);
+  padding: 13px 14px 12px 16px;
+  background: var(--luna-card);
   border-bottom: 1px solid var(--luna-line);
+  flex-shrink: 0;
+}
+
+.luna-chat-brand-wrap {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.luna-chat-avatar {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: var(--luna-ink);
+  border: 1px solid rgba(200, 154, 72, 0.72);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+
+.luna-chat-avatar svg {
+  width: 20px;
+  height: 20px;
 }
 
 .luna-chat-brand {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  gap: 1px;
   min-width: 0;
 }
 
 .luna-chat-title {
   margin: 0;
   font-family: var(--luna-serif);
-  font-size: 17px;
+  font-size: 16.5px;
   font-weight: 600;
+  line-height: 1.2;
   color: var(--luna-ink);
 }
 
@@ -134,51 +336,141 @@ dialog.luna-chat-dialog[open] {
   margin: 0;
   font-size: 12px;
   color: var(--luna-mut);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.luna-status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--luna-online);
+  flex-shrink: 0;
 }
 
 .luna-chat-header-actions {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
 }
 
 .luna-icon-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-inline-size: 32px;
-  min-block-size: 32px;
-  padding: 4px 10px;
-  border: 1px solid var(--luna-line);
+  gap: 5px;
+  min-inline-size: 34px;
+  min-block-size: 34px;
+  padding: 0 7px;
+  border: 1px solid transparent;
   border-radius: 999px;
-  background: var(--luna-card);
-  color: var(--luna-ink);
+  background: transparent;
+  color: var(--luna-mut);
   font-family: var(--luna-font);
   font-size: 12px;
   font-weight: 500;
   cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
 }
 
 .luna-icon-btn:hover {
-  background: var(--luna-bg);
+  background: var(--luna-stone);
+  color: var(--luna-ink);
 }
 
+.luna-icon-btn svg {
+  width: 17px;
+  height: 17px;
+  flex-shrink: 0;
+}
+
+.luna-icon-btn--pill {
+  padding: 0 11px;
+  border-color: var(--luna-line);
+  background: var(--luna-bg);
+  color: var(--luna-ink);
+}
+
+/* Product Context Strip (Shopify Inbox / Apple style) */
 .luna-context-bar {
-  padding: 6px 14px;
-  background: #fbf9f6;
+  padding: 8px 14px;
+  background: var(--luna-stone);
   border-bottom: 1px solid var(--luna-line);
-  font-size: 12px;
-  color: var(--luna-mut);
+  font-size: 12.5px;
+  color: var(--luna-ink);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 10px;
+  flex-shrink: 0;
 }
 
 .luna-context-bar[hidden] {
   display: none;
 }
 
+.luna-context-info {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  flex: 1;
+}
+
+.luna-context-thumb {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  object-fit: cover;
+  border: 1px solid var(--luna-line);
+  background: var(--luna-card);
+  flex-shrink: 0;
+}
+
+.luna-context-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.3;
+}
+
+.luna-context-kicker {
+  font-size: 11px;
+  color: var(--luna-mut);
+}
+
+.luna-context-label {
+  font-weight: 600;
+  color: var(--luna-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.luna-context-ask {
+  flex-shrink: 0;
+  min-block-size: 28px;
+  padding: 0 11px;
+  border: 1px solid var(--luna-line);
+  border-radius: 999px;
+  background: var(--luna-card);
+  color: var(--luna-ink);
+  font-family: var(--luna-font);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.luna-context-ask:hover {
+  border-color: var(--luna-gold);
+  background: var(--luna-bg);
+}
+
+/* ============================================================================
+   3. MESSAGES STREAM
+   ============================================================================ */
 .luna-chat-messages {
   flex: 1 1 auto;
   overflow-y: auto;
@@ -193,25 +485,29 @@ dialog.luna-chat-dialog[open] {
 .luna-msg {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  max-width: 92%;
+  gap: 7px;
+  max-width: 94%;
 }
 
 .luna-msg--user {
   align-self: flex-end;
   align-items: flex-end;
+  max-width: 84%;
 }
 
 .luna-msg--assistant {
   align-self: flex-start;
   align-items: flex-start;
+  width: 100%;
 }
 
 .luna-bubble {
-  padding: 10px 13px;
-  border-radius: 15px;
+  padding: 10px 14px;
+  border-radius: 16px;
   white-space: pre-wrap;
   word-break: break-word;
+  font-size: 13.75px;
+  line-height: 1.52;
 }
 
 .luna-msg--user .luna-bubble {
@@ -225,29 +521,31 @@ dialog.luna-chat-dialog[open] {
   color: var(--luna-ink);
   border: 1px solid var(--luna-line);
   border-bottom-left-radius: 4px;
+  box-shadow: 0 1px 2px rgba(74, 46, 31, 0.04);
 }
 
 .luna-badge {
-  display: inline-block;
-  padding: 2px 8px;
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 9px;
   border-radius: 999px;
   font-size: 11px;
   font-weight: 600;
-  background: #f3eadc;
+  background: var(--luna-stone);
   color: var(--luna-gold-ink);
-  border: 1px solid rgba(176, 141, 87, 0.35);
+  border: 1px solid rgba(200, 154, 72, 0.4);
 }
 
 .luna-quick-chips {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 7px;
 }
 
 .luna-chip {
-  min-block-size: 32px;
-  padding: 5px 11px;
-  border: 1px solid var(--luna-gold);
+  min-block-size: 34px;
+  padding: 6px 12px;
+  border: 1px solid var(--luna-line);
   border-radius: 999px;
   background: var(--luna-card);
   color: var(--luna-ink);
@@ -255,13 +553,21 @@ dialog.luna-chat-dialog[open] {
   font-size: 12.5px;
   font-weight: 500;
   cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease, transform 0.12s ease;
 }
 
 .luna-chip:hover {
-  background: #f5efe5;
+  border-color: var(--luna-gold);
+  background: var(--luna-stone);
 }
 
-/* Thẻ sản phẩm */
+.luna-chip:active {
+  transform: scale(0.98);
+}
+
+/* ============================================================================
+   4. RETAIL PRODUCT CARDS (Apple / Shopify Inbox style)
+   ============================================================================ */
 .luna-cards {
   display: flex;
   flex-direction: column;
@@ -271,17 +577,25 @@ dialog.luna-chat-dialog[open] {
 
 .luna-card {
   display: flex;
-  gap: 10px;
+  align-items: stretch;
+  gap: 11px;
   padding: 10px;
-  border-radius: 14px;
+  border-radius: 16px;
   border: 1px solid var(--luna-line);
   background: var(--luna-card);
+  box-shadow: 0 2px 10px rgba(74, 46, 31, 0.05);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.luna-card:hover {
+  border-color: rgba(200, 154, 72, 0.72);
+  box-shadow: 0 6px 18px rgba(74, 46, 31, 0.09);
 }
 
 .luna-card-img {
   width: 68px;
   height: 68px;
-  border-radius: 10px;
+  border-radius: 12px;
   object-fit: cover;
   background: var(--luna-stone);
   border: 1px solid var(--luna-line);
@@ -299,55 +613,84 @@ dialog.luna-chat-dialog[open] {
 .luna-card-name {
   font-weight: 600;
   font-size: 13.5px;
+  line-height: 1.3;
   color: var(--luna-ink);
 }
 
 .luna-card-variant {
   display: inline-flex;
   align-self: flex-start;
-  padding: 2px 7px;
-  border-radius: 6px;
+  padding: 2px 8px;
+  border-radius: 999px;
   background: var(--luna-stone);
-  border: 1px solid var(--luna-line);
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 600;
-  color: var(--luna-gold-ink);
+  color: var(--luna-mut);
+}
+
+.luna-card-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 2px;
+  flex-wrap: wrap;
 }
 
 .luna-card-price {
-  font-size: 14px;
+  font-size: 14.5px;
   font-weight: 700;
-  color: var(--luna-ink);
+  color: var(--luna-gold-ink);
+  font-variant-numeric: tabular-nums;
+}
+
+.luna-card-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.luna-card-tag {
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--luna-line);
+  background: var(--luna-bg);
+  font-size: 11px;
+  color: var(--luna-mut);
 }
 
 .luna-card-meta {
-  font-size: 12px;
+  font-size: 11.5px;
   color: var(--luna-mut);
 }
 
 .luna-card-cta {
-  align-self: flex-start;
-  margin-top: 4px;
-  padding: 5px 11px;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px 12px;
   border-radius: 999px;
   background: var(--luna-ink);
   color: #fff;
   text-decoration: none;
   font-size: 12px;
   font-weight: 600;
+  transition: background-color 0.15s ease;
 }
 
 .luna-card-cta:hover {
-  background: var(--luna-gold-ink);
+  background: var(--luna-gold-cta);
 }
 
-/* Thẻ liên hệ Zalo / sao chép câu hỏi */
+/* ============================================================================
+   5. TRUST GUARDRAIL CARD (Fail-Closed / Copy Question / Zalo Slot)
+   ============================================================================ */
 .luna-contact-card {
   width: 100%;
-  padding: 11px 12px;
-  border-radius: 14px;
-  border: 1px solid var(--luna-gold);
-  background: #fdfbf7;
+  padding: 12px;
+  border-radius: 16px;
+  border: 1px solid var(--luna-line);
+  background: var(--luna-stone);
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -356,7 +699,8 @@ dialog.luna-chat-dialog[open] {
 .luna-contact-title {
   margin: 0;
   font-weight: 700;
-  font-size: 13.5px;
+  font-size: 13px;
+  color: var(--luna-ink);
 }
 
 .luna-contact-phone {
@@ -375,40 +719,55 @@ dialog.luna-chat-dialog[open] {
 .luna-contact-draft {
   width: 100%;
   min-height: 58px;
-  padding: 7px 9px;
+  padding: 9px 11px;
   border: 1px solid var(--luna-line);
-  border-radius: 8px;
+  border-radius: 11px;
   background: var(--luna-card);
   color: var(--luna-ink);
   font-family: var(--luna-font);
   font-size: 12.5px;
+  line-height: 1.45;
   resize: vertical;
 }
 
 .luna-contact-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 7px;
 }
 
 .luna-btn-primary {
-  min-block-size: 32px;
-  padding: 5px 12px;
+  min-block-size: 36px;
+  padding: 6px 14px;
   border-radius: 999px;
   border: 1px solid var(--luna-ink);
   background: var(--luna-ink);
   color: #fff;
   font-family: var(--luna-font);
-  font-size: 12px;
+  font-size: 12.5px;
   font-weight: 600;
   text-decoration: none;
   display: inline-flex;
   align-items: center;
+  justify-content: center;
+  gap: 6px;
   cursor: pointer;
+  flex: 1 1 auto;
+}
+
+.luna-btn-primary:hover {
+  background: var(--luna-ink-deep);
+}
+
+.luna-btn-primary svg,
+.luna-btn-secondary svg {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
 }
 
 .luna-btn-secondary {
-  min-block-size: 32px;
+  min-block-size: 34px;
   padding: 5px 12px;
   border-radius: 999px;
   border: 1px solid var(--luna-line);
@@ -416,12 +775,16 @@ dialog.luna-chat-dialog[open] {
   color: var(--luna-ink);
   font-family: var(--luna-font);
   font-size: 12px;
-  font-weight: 500;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
   cursor: pointer;
 }
 
 .luna-btn-secondary:hover {
-  background: var(--luna-stone);
+  background: var(--luna-stone-deep);
 }
 
 .luna-citations {
@@ -433,30 +796,55 @@ dialog.luna-chat-dialog[open] {
 }
 
 .luna-citation-pill {
-  padding: 2px 7px;
-  border-radius: 6px;
-  background: rgba(255, 255, 255, 0.8);
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.85);
   border: 1px solid var(--luna-line);
 }
 
+/* Inline Icon Feedback Row */
 .luna-feedback-row {
   display: flex;
   align-items: center;
-  gap: 6px;
-  font-size: 11.5px;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding-top: 2px;
+  font-size: 12px;
   color: var(--luna-mut);
 }
 
+.luna-feedback-btns {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
 .luna-fb-btn {
-  min-block-size: 26px;
-  padding: 2px 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: 30px;
+  min-block-size: 28px;
+  padding: 0 7px;
   border-radius: 999px;
   border: 1px solid var(--luna-line);
   background: var(--luna-card);
-  color: var(--luna-ink);
+  color: var(--luna-mut);
   font-family: var(--luna-font);
   font-size: 11.5px;
   cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.luna-fb-btn svg {
+  width: 14px;
+  height: 14px;
+}
+
+.luna-fb-btn:hover {
+  border-color: var(--luna-gold);
+  color: var(--luna-ink);
 }
 
 .luna-fb-btn[aria-pressed="true"] {
@@ -465,91 +853,291 @@ dialog.luna-chat-dialog[open] {
   border-color: var(--luna-ink);
 }
 
+/* Inline Retry Error Box */
 .luna-error-box {
   padding: 10px 12px;
-  border-radius: 12px;
-  border: 1px solid rgba(178, 58, 38, 0.35);
-  background: #fdf3f1;
+  border-radius: 14px;
+  border: 1px solid rgba(184, 66, 43, 0.32);
+  background: #fdf3f0;
   color: var(--luna-danger);
   font-size: 13px;
   display: flex;
-  flex-direction: column;
-  gap: 8px;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
 }
 
-.luna-loading {
+.luna-error-text {
   display: flex;
   align-items: center;
-  gap: 8px;
-  font-size: 12.5px;
-  color: var(--luna-mut);
+  gap: 7px;
+  flex: 1 1 180px;
 }
 
-.luna-loading progress {
-  width: 64px;
-  height: 6px;
-  accent-color: var(--luna-gold);
+.luna-error-text svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
 }
 
-/* Form gửi tin nhắn */
-.luna-chat-form {
+/* ============================================================================
+   6. ELEVATED AI WAITING / THINKING STATE + SKELETON SHIMMER
+   ============================================================================ */
+.luna-loading {
   display: flex;
-  align-items: flex-end;
+  flex-direction: column;
   gap: 8px;
+  width: 100%;
+  animation: luna-fade-in 0.2s ease;
+}
+
+.luna-thinking-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+
+.luna-thinking-orb {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--luna-gold) 0%, var(--luna-gold-cta) 100%);
+  color: #fff;
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  box-shadow: 0 0 0 4px rgba(200, 154, 72, 0.22);
+  animation: luna-orb-pulse 1.8s ease-in-out infinite;
+}
+
+.luna-thinking-orb svg {
+  width: 18px;
+  height: 18px;
+}
+
+.luna-thinking-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 13px;
+  border-radius: 16px 16px 16px 4px;
+  border: 1px solid var(--luna-line);
+  background: var(--luna-card);
+  font-size: 12.75px;
+  font-weight: 500;
+  color: var(--luna-mut);
+  box-shadow: 0 1px 2px rgba(74, 46, 31, 0.04);
+}
+
+.luna-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.luna-dots i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--luna-gold);
+  animation: luna-dot-bounce 1.2s ease-in-out infinite;
+}
+
+.luna-dots i:nth-child(2) {
+  animation-delay: 0.18s;
+}
+
+.luna-dots i:nth-child(3) {
+  animation-delay: 0.36s;
+}
+
+.luna-skeleton-card {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 10px;
+  margin-left: 41px;
+  border-radius: 16px;
+  border: 1px solid var(--luna-line);
+  background: var(--luna-card);
+}
+
+.luna-sk-thumb {
+  width: 58px;
+  height: 58px;
+  border-radius: 11px;
+  flex-shrink: 0;
+  background: linear-gradient(100deg, var(--luna-stone) 25%, #fdfbf6 50%, var(--luna-stone) 75%) 0 0 / 240% 100%;
+  animation: luna-shimmer 1.35s linear infinite;
+}
+
+.luna-sk-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  flex: 1;
+}
+
+.luna-sk-line {
+  height: 10px;
+  border-radius: 999px;
+  background: linear-gradient(100deg, var(--luna-stone) 25%, #fdfbf6 50%, var(--luna-stone) 75%) 0 0 / 240% 100%;
+  animation: luna-shimmer 1.35s linear infinite;
+}
+
+.luna-sk-line--lg {
+  width: 86%;
+}
+
+.luna-sk-line--md {
+  width: 62%;
+}
+
+.luna-sk-line--sm {
+  width: 38%;
+  height: 8px;
+}
+
+/* ============================================================================
+   7. PILL COMPOSER FORM
+   ============================================================================ */
+.luna-chat-form {
   padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px));
   background: var(--luna-card);
   border-top: 1px solid var(--luna-line);
+  flex-shrink: 0;
+}
+
+.luna-composer-shell {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 5px 6px 5px 14px;
+  border: 1px solid var(--luna-line);
+  border-radius: 24px;
+  background: var(--luna-bg);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.luna-composer-shell:focus-within {
+  border-color: var(--luna-gold);
+  box-shadow: 0 0 0 3px rgba(200, 154, 72, 0.2);
+  background: var(--luna-card);
 }
 
 .luna-chat-input {
   flex: 1 1 auto;
-  min-height: 40px;
-  max-height: 110px;
-  padding: 9px 12px;
-  border: 1px solid var(--luna-line);
-  border-radius: 14px;
-  background: var(--luna-stone);
+  min-height: 32px;
+  max-height: 96px;
+  padding: 6px 0;
+  border: 0;
+  background: transparent;
   color: var(--luna-ink);
   font-family: var(--luna-font);
   font-size: 14px;
+  line-height: 1.4;
   resize: none;
 }
 
+.luna-chat-input:focus {
+  outline: none;
+}
+
+.luna-chat-input::placeholder {
+  color: var(--luna-mut);
+}
+
 .luna-chat-submit {
-  min-inline-size: 56px;
-  min-block-size: 40px;
-  padding: 0 14px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
   border: none;
-  border-radius: 12px;
+  border-radius: 50%;
   background: var(--luna-ink);
   color: #fff;
-  font-family: var(--luna-font);
-  font-size: 13.5px;
-  font-weight: 600;
   cursor: pointer;
+  flex-shrink: 0;
+  transition: background-color 0.15s ease, transform 0.12s ease;
+}
+
+.luna-chat-submit:hover:not(:disabled) {
+  background: var(--luna-gold-cta);
+  transform: scale(1.04);
 }
 
 .luna-chat-submit:disabled {
-  opacity: 0.45;
+  background: var(--luna-mut);
+  opacity: 0.55;
   cursor: not-allowed;
 }
 
-/* Responsive mobile: tránh thanh mua hàng cố định phía dưới (~76px) của Site A */
+.luna-chat-submit svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* ============================================================================
+   8. RESPONSIVE MOBILE (390px Bottom Sheet + Horizontal Swipeable Cards)
+   ============================================================================ */
 @media (max-width: 640px) {
+  .luna-chat-proactive {
+    display: none !important;
+  }
+
+  .luna-chat-launcher-wrap {
+    right: 14px;
+    bottom: calc(86px + env(safe-area-inset-bottom, 0px));
+  }
+
   .luna-chat-launcher {
-    right: 12px;
-    bottom: calc(84px + env(safe-area-inset-bottom, 0px));
-    min-block-size: 44px;
-    padding: 0 14px;
+    min-inline-size: 48px;
+    block-size: 48px;
+    padding: 0 11px;
   }
 
   dialog.luna-chat-dialog {
-    inset: auto 0 calc(72px + env(safe-area-inset-bottom, 0px)) 0;
+    inset: auto 0 0 0;
     width: 100vw;
-    height: min(72dvh, calc(100dvh - 88px));
-    border-radius: 18px 18px 0 0;
+    height: min(82dvh, calc(100dvh - 56px));
+    border-radius: 24px 24px 0 0;
     border-left: none;
     border-right: none;
+    border-bottom: none;
+  }
+
+  dialog.luna-chat-dialog[open] {
+    animation: luna-sheet-up 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .luna-sheet-handle {
+    display: block;
+    width: 40px;
+    height: 4px;
+    margin: 9px auto 2px;
+    border-radius: 999px;
+    background: var(--luna-line);
+    flex-shrink: 0;
+  }
+
+  .luna-cards--carousel {
+    flex-direction: row;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+    padding-bottom: 4px;
+  }
+
+  .luna-cards--carousel::-webkit-scrollbar {
+    display: none;
+  }
+
+  .luna-cards--carousel .luna-card {
+    flex: 0 0 84%;
+    scroll-snap-align: start;
   }
 }
 
@@ -562,8 +1150,87 @@ dialog.luna-chat-dialog[open] {
   }
 }
 
+@keyframes luna-pop-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes luna-dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes luna-sheet-up {
+  from {
+    transform: translateY(28px);
+    opacity: 0.7;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes luna-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes luna-orb-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 3px rgba(200, 154, 72, 0.22);
+  }
+  50% {
+    box-shadow: 0 0 0 7px rgba(200, 154, 72, 0.38);
+  }
+}
+
+@keyframes luna-dot-bounce {
+  0%,
+  80%,
+  100% {
+    transform: translateY(0);
+    opacity: 0.45;
+  }
+  40% {
+    transform: translateY(-3px);
+    opacity: 1;
+  }
+}
+
+@keyframes luna-shimmer {
+  to {
+    background-position: -140% 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .luna-chat-launcher {
-    transition: none;
+  .luna-chat-launcher,
+  .luna-chat-launcher-label,
+  .luna-chat-proactive,
+  dialog.luna-chat-dialog[open],
+  .luna-thinking-orb,
+  .luna-dots i,
+  .luna-sk-thumb,
+  .luna-sk-line {
+    animation: none !important;
+    transition: none !important;
   }
 }

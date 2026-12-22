@@ -2,10 +2,170 @@ import { createLunaClient, readPageContext } from "./luna-client.mjs";
 
 const STARTER_CHIPS = [
   "Tìm đèn học dưới 150k",
+  "Góc học chật gọn nhẹ",
   "Đèn học có remote",
-  "Đèn ngủ cảm ứng",
   "Hỏi chính sách mua trên web"
 ];
+
+const PROACTIVE_DISMISSED_KEY = "luna-chat-proactive-dismissed";
+
+const SVG_NS = "http://www.w3.org/2000/svg";
+
+function makeSvg(viewBox, drawFn) {
+  const svg = document.createElementNS(SVG_NS, "svg");
+  svg.setAttribute("viewBox", viewBox);
+  svg.setAttribute("aria-hidden", "true");
+  svg.setAttribute("fill", "none");
+  drawFn(svg);
+  return svg;
+}
+
+function svgPath(d, attrs = {}) {
+  const p = document.createElementNS(SVG_NS, "path");
+  p.setAttribute("d", d);
+  for (const [k, v] of Object.entries(attrs)) p.setAttribute(k, String(v));
+  return p;
+}
+
+function svgCircle(cx, cy, r, attrs = {}) {
+  const c = document.createElementNS(SVG_NS, "circle");
+  c.setAttribute("cx", String(cx));
+  c.setAttribute("cy", String(cy));
+  c.setAttribute("r", String(r));
+  for (const [k, v] of Object.entries(attrs)) c.setAttribute(k, String(v));
+  return c;
+}
+
+/* Custom Luna desk-lamp + crescent sparkle emblem (Concept 3 Golden on Espresso) */
+function createLunaEmblemSvg(strokeColor = "#E6C278") {
+  return makeSvg("0 0 28 28", (svg) => {
+    svg.append(
+      svgPath("M8.5 7.5L16.5 5.5L21 10.5L12.5 12.2Z", {
+        stroke: strokeColor,
+        "stroke-width": "1.6",
+        "stroke-linejoin": "round"
+      }),
+      svgPath("M10.8 11.8L8.2 16.5L13 21.5", {
+        stroke: strokeColor,
+        "stroke-width": "1.6",
+        "stroke-linecap": "round",
+        "stroke-linejoin": "round"
+      }),
+      svgPath("M7 22.2H18.5", {
+        stroke: strokeColor,
+        "stroke-width": "1.8",
+        "stroke-linecap": "round"
+      }),
+      svgPath("M18.5 14.2C20.2 14.8 21.2 16.3 20.8 18C20.5 19.3 19.3 20.1 17.9 20C19.1 19.2 19.6 17.7 19.2 16.3C19 15.5 18.8 14.8 18.5 14.2Z", {
+        fill: strokeColor
+      })
+    );
+  });
+}
+
+function createResetSvg() {
+  return makeSvg("0 0 24 24", (svg) => {
+    svg.append(
+      svgPath("M3 12a9 9 0 1 0 3-6.7L3 8", {
+        stroke: "currentColor",
+        "stroke-width": "1.8",
+        "stroke-linecap": "round",
+        "stroke-linejoin": "round"
+      }),
+      svgPath("M3 3v5h5", {
+        stroke: "currentColor",
+        "stroke-width": "1.8",
+        "stroke-linecap": "round",
+        "stroke-linejoin": "round"
+      })
+    );
+  });
+}
+
+function createCloseSvg() {
+  return makeSvg("0 0 24 24", (svg) => {
+    svg.append(
+      svgPath("M6 6l12 12M18 6L6 18", {
+        stroke: "currentColor",
+        "stroke-width": "1.9",
+        "stroke-linecap": "round"
+      })
+    );
+  });
+}
+
+function createSendSvg() {
+  return makeSvg("0 0 24 24", (svg) => {
+    svg.append(
+      svgPath("M12 19V5M5 12l7-7 7 7", {
+        stroke: "currentColor",
+        "stroke-width": "2.1",
+        "stroke-linecap": "round",
+        "stroke-linejoin": "round"
+      })
+    );
+  });
+}
+
+function createBusyStopSvg() {
+  return makeSvg("0 0 24 24", (svg) => {
+    svg.append(
+      svgCircle(12, 12, 4.5, {
+        fill: "currentColor"
+      })
+    );
+  });
+}
+
+function createCopySvg() {
+  return makeSvg("0 0 24 24", (svg) => {
+    svg.append(
+      svgPath("M9 9h10v11H9z", {
+        stroke: "currentColor",
+        "stroke-width": "1.8",
+        "stroke-linejoin": "round"
+      }),
+      svgPath("M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1", {
+        stroke: "currentColor",
+        "stroke-width": "1.8",
+        "stroke-linecap": "round"
+      })
+    );
+  });
+}
+
+function createThumbSvg(up) {
+  return makeSvg("0 0 24 24", (svg) => {
+    const d = up
+      ? "M7 11v9H4a1 1 0 0 1-1-1v-7a1 1 0 0 1 1-1h3zm0 0 3.7-6.6a1.5 1.5 0 0 1 2.8.8L12.7 9h6.1a2 2 0 0 1 2 2.4l-1.2 6.8A2 2 0 0 1 17.6 20H7"
+      : "M17 13V4h3a1 1 0 0 1 1 1v7a1 1 0 0 1-1 1h-3zm0 0-3.7 6.6a1.5 1.5 0 0 1-2.8-.8l.8-3.8H5.2a2 2 0 0 1-2-2.4l1.2-6.8A2 2 0 0 1 6.4 4H17";
+    svg.append(
+      svgPath(d, {
+        stroke: "currentColor",
+        "stroke-width": "1.7",
+        "stroke-linecap": "round",
+        "stroke-linejoin": "round"
+      })
+    );
+  });
+}
+
+function createWarnSvg() {
+  return makeSvg("0 0 24 24", (svg) => {
+    svg.append(
+      svgPath("M12 3L2.5 19.5h19L12 3z", {
+        stroke: "currentColor",
+        "stroke-width": "1.8",
+        "stroke-linejoin": "round"
+      }),
+      svgPath("M12 9.5v4.5M12 17h.01", {
+        stroke: "currentColor",
+        "stroke-width": "2",
+        "stroke-linecap": "round"
+      })
+    );
+  });
+}
 
 function isSafeUrl(url) {
   if (typeof url !== "string" || !url.trim()) return false;
@@ -65,6 +225,34 @@ async function copyTextStrict(text, textareaFallback) {
   return false;
 }
 
+function readProductPreviewFromDom(productId) {
+  if (!productId || typeof document === "undefined") return { title: null, thumb: null };
+  const h1 =
+    document.querySelector("#pdp h1")?.textContent?.trim() ||
+    document.querySelector("#pdTitle")?.textContent?.trim() ||
+    null;
+  const imgSrc =
+    document.querySelector("#gTrack img")?.getAttribute("src") ||
+    document.querySelector(`article[data-id="${productId}"] img`)?.getAttribute("src") ||
+    null;
+  return {
+    title: h1,
+    thumb: imgSrc && isSafeUrl(imgSrc) ? imgSrc : null
+  };
+}
+
+function formatFeatureTag(key) {
+  const map = {
+    remote: "Remote",
+    clock: "Đồng hồ",
+    timer: "Hẹn giờ",
+    clamp: "Kẹp bàn",
+    wall_mount: "Gắn tường",
+    foldable: "Gấp gọn"
+  };
+  return map[key] || null;
+}
+
 export function mountLunaWidget(options = {}) {
   if (typeof document === "undefined") return null;
 
@@ -82,6 +270,10 @@ export function mountLunaWidget(options = {}) {
   const client = createLunaClient(options.apiBase);
   let busy = false;
   let lastFailedTurn = null;
+  let unreadCount = 0;
+  let loadingStageTimer = null;
+  let loadingStageText = "Luna đang tìm mẫu và kiểm tra giá...";
+
   const persisted = client.loadUiSnapshot() || { open: false, messages: [] };
   const state = {
     open: Boolean(persisted.open),
@@ -111,17 +303,74 @@ export function mountLunaWidget(options = {}) {
     }, 30);
   }
 
-  // Launcher button
+  // Mobile backdrop scrim
+  const backdrop = el("div", { className: "luna-chat-backdrop", "aria-hidden": "true" });
+
+  // Floating launcher wrapper + one-time proactive tooltip (desktop)
+  const launcherWrap = el("div", { className: "luna-chat-launcher-wrap" });
+  const proactiveDismissed = (() => {
+    try {
+      return sessionStorage.getItem(PROACTIVE_DISMISSED_KEY) === "1";
+    } catch {
+      return false;
+    }
+  })();
+
+  const proactiveTip = el("div", {
+    className: "luna-chat-proactive",
+    hidden: proactiveDismissed || state.open || state.messages.length > 0
+  });
+  const proactiveAskBtn = el(
+    "button",
+    { type: "button", className: "luna-chat-proactive-btn" },
+    "Cần chọn đèn phù hợp bàn học?"
+  );
+  const proactiveCloseBtn = el(
+    "button",
+    {
+      type: "button",
+      className: "luna-chat-proactive-close",
+      "aria-label": "Ẩn gợi ý tư vấn"
+    },
+    "×"
+  );
+  proactiveTip.append(proactiveAskBtn, proactiveCloseBtn);
+
+  function dismissProactive() {
+    proactiveTip.hidden = true;
+    try {
+      sessionStorage.setItem(PROACTIVE_DISMISSED_KEY, "1");
+    } catch {
+      // ignore storage errors
+    }
+  }
+
+  // Compact circular floating icon button (morphs to "Hỏi Luna" pill on desktop hover)
   const launcher = el("button", {
     type: "button",
     className: "luna-chat-launcher",
     "aria-expanded": "false",
-    "aria-controls": "luna-chat-dialog"
+    "aria-controls": "luna-chat-dialog",
+    "aria-label": "Mở trợ lý tư vấn đèn Luna"
   });
-  launcher.append(
-    el("span", { className: "luna-chat-launcher-dot", "aria-hidden": "true" }),
-    el("span", {}, "Tư vấn đèn Luna")
-  );
+  const launcherIcon = el("span", { className: "luna-chat-launcher-icon" });
+  launcherIcon.append(createLunaEmblemSvg("#E6C278"));
+  const launcherLabel = el("span", { className: "luna-chat-launcher-label" }, "Hỏi Luna");
+  const launcherBadge = el("span", { className: "luna-launcher-badge", hidden: true }, "");
+  launcher.append(launcherIcon, launcherLabel, launcherBadge);
+  launcherWrap.append(proactiveTip, launcher);
+
+  function syncLauncherIndicators() {
+    const hasSession = state.messages.length > 0 && !state.open;
+    launcher.classList.toggle("is-active", hasSession);
+    if (unreadCount > 0 && !state.open) {
+      launcherBadge.hidden = false;
+      launcherBadge.textContent = String(Math.min(unreadCount, 9));
+    } else {
+      launcherBadge.hidden = true;
+      launcherBadge.textContent = "";
+    }
+  }
 
   // Non-modal native <dialog> panel
   const dialog = el("dialog", {
@@ -130,13 +379,20 @@ export function mountLunaWidget(options = {}) {
     "aria-labelledby": "luna-chat-title"
   });
 
+  const sheetHandle = el("div", { className: "luna-sheet-handle", "aria-hidden": "true" });
+
   // Header
   const header = el("header", { className: "luna-chat-header" });
+  const brandWrap = el("div", { className: "luna-chat-brand-wrap" });
+  const avatar = el("span", { className: "luna-chat-avatar" });
+  avatar.append(createLunaEmblemSvg("#E6C278"));
+
   const brand = el("div", { className: "luna-chat-brand" });
-  brand.append(
-    el("h2", { id: "luna-chat-title", className: "luna-chat-title" }, "Trợ lý đèn Luna"),
-    el("p", { className: "luna-chat-subtitle" }, "Tư vấn theo nhu cầu · Giá đúng phiên bản")
-  );
+  const titleEl = el("h2", { id: "luna-chat-title", className: "luna-chat-title" }, "Trợ lý đèn Luna");
+  const subtitleEl = el("p", { className: "luna-chat-subtitle" });
+  subtitleEl.append(el("span", { className: "luna-status-dot", "aria-hidden": "true" }), "Trực tuyến");
+  brand.append(titleEl, subtitleEl);
+  brandWrap.append(avatar, brand);
 
   const headerActions = el("div", { className: "luna-chat-header-actions" });
   const publicContact = getApprovedPublicContact();
@@ -146,39 +402,71 @@ export function mountLunaWidget(options = {}) {
   if (publicContact) {
     staticContactBtn = el(
       "button",
-      { type: "button", className: "luna-icon-btn", "aria-label": "Mở thông tin liên hệ Zalo shop" },
+      {
+        type: "button",
+        className: "luna-icon-btn luna-icon-btn--pill",
+        "aria-label": "Mở thông tin liên hệ Zalo shop"
+      },
       "Zalo shop"
     );
     headerActions.append(staticContactBtn);
   }
 
-  const resetBtn = el(
-    "button",
-    { type: "button", className: "luna-icon-btn", "aria-label": "Bắt đầu cuộc trò chuyện mới" },
-    "Bắt đầu lại"
-  );
-  const closeBtn = el(
-    "button",
-    { type: "button", className: "luna-icon-btn", "aria-label": "Thu gọn hộp chat Luna" },
-    "Đóng"
-  );
-  headerActions.append(resetBtn, closeBtn);
-  header.append(brand, headerActions);
+  const resetBtn = el("button", {
+    type: "button",
+    className: "luna-icon-btn",
+    title: "Bắt đầu lại",
+    "aria-label": "Bắt đầu cuộc trò chuyện mới"
+  });
+  resetBtn.append(createResetSvg(), el("span", { className: "luna-visually-hidden" }, "Bắt đầu lại"));
 
-  // Active page context bar
+  const closeBtn = el("button", {
+    type: "button",
+    className: "luna-icon-btn",
+    title: "Thu gọn",
+    "aria-label": "Thu gọn hộp chat Luna"
+  });
+  closeBtn.append(createCloseSvg(), el("span", { className: "luna-visually-hidden" }, "Đóng"));
+
+  headerActions.append(resetBtn, closeBtn);
+  header.append(brandWrap, headerActions);
+
+  // Active page context strip (thumbnail + label + 1-tap "Hỏi giá")
   const contextBar = el("div", { className: "luna-context-bar", hidden: true });
 
   function refreshContextBar() {
     const ctx = readPageContext();
-    if (ctx.product_id) {
-      contextBar.hidden = false;
-      contextBar.textContent = ctx.variant_label
-        ? `Đang xem mã #${ctx.product_id} · Phiên bản: ${ctx.variant_label}`
-        : `Đang xem sản phẩm #${ctx.product_id}`;
-    } else {
+    contextBar.textContent = "";
+    if (!ctx.product_id) {
       contextBar.hidden = true;
-      contextBar.textContent = "";
+      return;
     }
+    const preview = readProductPreviewFromDom(ctx.product_id);
+    contextBar.hidden = false;
+
+    const info = el("div", { className: "luna-context-info" });
+    if (preview.thumb) {
+      info.append(
+        el("img", {
+          className: "luna-context-thumb",
+          src: preview.thumb,
+          alt: ""
+        })
+      );
+    }
+    const txt = el("div", { className: "luna-context-text" });
+    txt.append(el("span", { className: "luna-context-kicker" }, "Đang xem"));
+    const displayName = preview.title ? preview.title : `Sản phẩm #${ctx.product_id}`;
+    const labelStr = ctx.variant_label ? `${displayName} · ${ctx.variant_label}` : displayName;
+    txt.append(el("span", { className: "luna-context-label" }, labelStr));
+    info.append(txt);
+
+    const askPriceBtn = el("button", { type: "button", className: "luna-context-ask" }, "Hỏi giá");
+    askPriceBtn.addEventListener("click", () => {
+      submitUserText("Bản này giá bao nhiêu?");
+    });
+
+    contextBar.append(info, askPriceBtn);
   }
 
   // Messages feed
@@ -188,8 +476,9 @@ export function mountLunaWidget(options = {}) {
     "aria-label": "Nội dung hội thoại tư vấn Luna"
   });
 
-  // Form
+  // Pill composer form
   const form = el("form", { className: "luna-chat-form" });
+  const composerShell = el("div", { className: "luna-composer-shell" });
   const inputLabel = el(
     "label",
     { for: "luna-chat-input", className: "luna-visually-hidden" },
@@ -200,14 +489,31 @@ export function mountLunaWidget(options = {}) {
     className: "luna-chat-input",
     rows: "1",
     maxlength: "2000",
-    placeholder: "Ví dụ: Đèn học dưới 150k, có remote càng tốt..."
+    placeholder: "Nhập câu hỏi về đèn Luna..."
   });
-  const submitBtn = el("button", { type: "submit", className: "luna-chat-submit" }, "Gửi");
-  form.append(inputLabel, textarea, submitBtn);
+  const submitBtn = el("button", {
+    type: "submit",
+    className: "luna-chat-submit",
+    "aria-label": "Gửi câu hỏi"
+  });
+  submitBtn.append(createSendSvg(), el("span", { className: "luna-visually-hidden" }, "Gửi"));
+  composerShell.append(inputLabel, textarea, submitBtn);
+  form.append(composerShell);
 
-  dialog.append(header, contextBar, messagesEl, form);
-  root.append(livePolite, launcher, dialog);
+  dialog.append(sheetHandle, header, contextBar, messagesEl, form);
+  root.append(livePolite, backdrop, launcherWrap, dialog);
   document.body.append(root);
+
+  function syncComposerState() {
+    submitBtn.disabled = busy;
+    textarea.disabled = busy;
+    textarea.placeholder = busy ? "Đang phản hồi..." : "Nhập câu hỏi về đèn Luna...";
+    submitBtn.textContent = "";
+    submitBtn.append(
+      busy ? createBusyStopSvg() : createSendSvg(),
+      el("span", { className: "luna-visually-hidden" }, busy ? "Đang gửi" : "Gửi")
+    );
+  }
 
   function renderContactCard({ turnId, contactVersion, actions, isStatic }) {
     const publicCfg = getApprovedPublicContact();
@@ -215,8 +521,7 @@ export function mountLunaWidget(options = {}) {
     const copyNumAction = actions?.find((a) => a.type === "copy_number") || null;
     const copyQAction = actions?.find((a) => a.type === "copy_question") || null;
 
-    // Version sync guard (v3 §9.1 item 3):
-    // If API returned a contact_version that does NOT match public approved config, ignore stale API contact actions!
+    // Version sync guard (v3 §9.1 item 3)
     const apiContactMatchesPublic =
       !isStatic &&
       Boolean(contactVersion) &&
@@ -254,7 +559,6 @@ export function mountLunaWidget(options = {}) {
         )
       );
       if (!isStatic && turnId && apiContactMatchesPublic) {
-        // Track contact_shown once per turn
         const shownKey = `luna-shown:${turnId}`;
         if (!sessionStorage.getItem(shownKey)) {
           sessionStorage.setItem(shownKey, "1");
@@ -269,12 +573,12 @@ export function mountLunaWidget(options = {}) {
         }
       }
     } else {
-      card.append(el("h3", { className: "luna-contact-title" }, "Sao chép câu hỏi gửi shop"));
+      card.append(el("h3", { className: "luna-contact-title" }, "Tóm tắt câu hỏi gửi shop"));
       card.append(
         el(
           "p",
           { className: "luna-contact-note" },
-          "Mình chưa có số Zalo đã xác nhận của shop. Bạn có thể chỉnh sửa và sao chép câu hỏi bên dưới (phần chỉnh sửa chỉ lưu trên thiết bị của bạn)."
+          "Mình chưa có số Zalo đã xác nhận của shop. Bạn có thể chỉnh sửa và sao chép câu hỏi bên dưới (chỉ lưu trên thiết bị của bạn)."
         )
       );
     }
@@ -349,13 +653,12 @@ export function mountLunaWidget(options = {}) {
     }
 
     if (copyQAction && draftInput) {
-      const copyQBtn = el(
-        "button",
-        { type: "button", className: "luna-btn-secondary" },
-        "Sao chép câu hỏi"
-      );
+      const copyQBtn = el("button", {
+        type: "button",
+        className: effectiveContact ? "luna-btn-secondary" : "luna-btn-primary"
+      });
+      copyQBtn.append(createCopySvg(), "Sao chép câu hỏi gửi shop");
       copyQBtn.addEventListener("click", async () => {
-        // User edits remain strictly local on device — NEVER uploaded to server!
         const ok = await copyTextStrict(draftInput.value, draftInput);
         feedbackNote.hidden = false;
         if (ok) {
@@ -383,16 +686,44 @@ export function mountLunaWidget(options = {}) {
     return card;
   }
 
+  function renderLoadingBlock() {
+    const wrap = el("div", { className: "luna-loading", "aria-busy": "true" });
+
+    const row = el("div", { className: "luna-thinking-row" });
+    const orb = el("span", { className: "luna-thinking-orb" });
+    orb.append(createLunaEmblemSvg("#FFFFFF"));
+
+    const pill = el("div", { className: "luna-thinking-pill" });
+    const dots = el("span", { className: "luna-dots", "aria-hidden": "true" });
+    dots.append(el("i"), el("i"), el("i"));
+    const statusLabel = el("span", { className: "luna-thinking-text" }, loadingStageText);
+    pill.append(dots, statusLabel);
+    row.append(orb, pill);
+
+    const sk = el("div", { className: "luna-skeleton-card", "aria-hidden": "true" });
+    const skThumb = el("div", { className: "luna-sk-thumb" });
+    const skLines = el("div", { className: "luna-sk-lines" });
+    skLines.append(
+      el("div", { className: "luna-sk-line luna-sk-line--lg" }),
+      el("div", { className: "luna-sk-line luna-sk-line--md" }),
+      el("div", { className: "luna-sk-line luna-sk-line--sm" })
+    );
+    sk.append(skThumb, skLines);
+
+    wrap.append(row, sk);
+    return wrap;
+  }
+
   function renderMessages() {
     messagesEl.textContent = "";
 
-    if (state.messages.length === 0) {
+    if (state.messages.length === 0 && !busy) {
       const welcome = el("div", { className: "luna-msg luna-msg--assistant" });
       welcome.append(
         el(
           "div",
           { className: "luna-bubble" },
-          "Xin chào! Mình là Luna. Bạn có thể hỏi chọn đèn học, đèn ngủ theo ngân sách, so sánh phiên bản hoặc kiểm tra phụ kiện."
+          "Chào bạn, mình giúp bạn chọn đèn học, đèn ngủ và báo giá đúng phiên bản."
         )
       );
       const chips = el("div", { className: "luna-quick-chips" });
@@ -420,7 +751,9 @@ export function mountLunaWidget(options = {}) {
 
       if (item.role === "error") {
         const box = el("div", { className: "luna-error-box", role: "alert" });
-        box.append(el("div", {}, item.text));
+        const errText = el("div", { className: "luna-error-text" });
+        errText.append(createWarnSvg(), el("span", {}, item.text));
+        box.append(errText);
         if (item.canRetry && lastFailedTurn) {
           const retryBtn = el("button", { type: "button", className: "luna-btn-secondary" }, "Thử lại");
           retryBtn.addEventListener("click", () => retryLastFailedTurn());
@@ -440,9 +773,11 @@ export function mountLunaWidget(options = {}) {
 
       const reply = item.reply;
       if (reply) {
-        // Product cards
+        // Retail product cards
         if (Array.isArray(reply.products) && reply.products.length > 0) {
-          const cardsEl = el("div", { className: "luna-cards" });
+          const cardsCls =
+            reply.products.length > 1 ? "luna-cards luna-cards--carousel" : "luna-cards";
+          const cardsEl = el("div", { className: cardsCls });
           for (const prod of reply.products) {
             const card = el("article", { className: "luna-card" });
             if (prod.image_url && isSafeUrl(prod.image_url)) {
@@ -458,23 +793,22 @@ export function mountLunaWidget(options = {}) {
             const body = el("div", { className: "luna-card-body" });
             body.append(
               el("div", { className: "luna-card-name" }, prod.name),
-              el("div", { className: "luna-card-variant" }, `Chọn bản: ${prod.variant_label}`),
-              el("div", { className: "luna-card-price" }, formatVnd(prod.price_vnd))
+              el("div", { className: "luna-card-variant" }, prod.variant_label)
             );
-            const stockLabel =
-              prod.stock_status === "in_stock"
-                ? "Còn hàng"
-                : prod.stock_status === "out_of_stock"
-                  ? "Hết hàng"
-                  : "Cần kiểm tra tồn kho";
-            body.append(el("div", { className: "luna-card-meta" }, `${prod.reason} · ${stockLabel}`));
 
-            // Link #sp/<id> navigates on same storefront if possible, else opens verified product_url
+            const bottom = el("div", { className: "luna-card-bottom" });
+            bottom.append(el("div", { className: "luna-card-price" }, formatVnd(prod.price_vnd)));
+
             const safeHref = isSafeUrl(prod.product_url) ? prod.product_url : `#sp/${prod.product_id}`;
             const hashOnly = `#sp/${prod.product_id}`;
             const isSameStore =
               globalThis.location?.origin === "https://denhocluna.netlify.app" ||
-              Boolean(document.getElementById("pdOpts") || document.getElementById("luna-demo-store"));
+              Boolean(
+                document.getElementById("pdOpts") ||
+                  document.getElementById("luna-demo-store") ||
+                  document.getElementById("pdp") ||
+                  document.getElementById("san-pham")
+              );
             const cta = el(
               "a",
               {
@@ -483,7 +817,7 @@ export function mountLunaWidget(options = {}) {
                 target: isSameStore ? null : "_blank",
                 rel: isSameStore ? null : "noopener noreferrer"
               },
-              `Xem ${prod.variant_label}`
+              "Xem mẫu →"
             );
             cta.addEventListener("click", () => {
               if (reply.turn_id && prod.action_id) {
@@ -496,8 +830,32 @@ export function mountLunaWidget(options = {}) {
                   })
                   .catch(() => undefined);
               }
+              if (isSameStore && globalThis.innerWidth <= 640) {
+                closePanel();
+              }
             });
-            body.append(cta);
+            bottom.append(cta);
+            body.append(bottom);
+
+            const featureTags = Array.isArray(prod.matched_features)
+              ? prod.matched_features.map(formatFeatureTag).filter(Boolean)
+              : [];
+            if (featureTags.length > 0) {
+              const tagsRow = el("div", { className: "luna-card-tags" });
+              for (const t of featureTags.slice(0, 3)) {
+                tagsRow.append(el("span", { className: "luna-card-tag" }, t));
+              }
+              body.append(tagsRow);
+            }
+
+            const stockLabel =
+              prod.stock_status === "in_stock"
+                ? "Còn hàng"
+                : prod.stock_status === "out_of_stock"
+                  ? "Hết hàng"
+                  : "Cần kiểm tra tồn kho";
+            body.append(el("div", { className: "luna-card-meta" }, stockLabel));
+
             card.append(body);
             cardsEl.append(card);
           }
@@ -515,7 +873,7 @@ export function mountLunaWidget(options = {}) {
           wrap.append(chips);
         }
 
-        // Partial intent retry buttons (retry_of with NEW client_message_id)
+        // Partial intent retry buttons
         const retryActions = (reply.actions || []).filter((a) => a.type === "retry");
         if (retryActions.length > 0 && reply.turn_id) {
           const row = el("div", { className: "luna-quick-chips" });
@@ -551,35 +909,35 @@ export function mountLunaWidget(options = {}) {
           for (const cit of reply.citations) {
             const text =
               cit.kind === "catalog"
-                ? `Nguồn catalog · ${cit.variant_id} (${cit.version})`
-                : `Nguồn đã duyệt · ${cit.title || cit.document_id} (${cit.version})`;
+                ? `Giá live · ${cit.variant_id}`
+                : `Chính sách đã duyệt · ${cit.title || cit.document_id}`;
             citBox.append(el("span", { className: "luna-citation-pill" }, text));
           }
           wrap.append(citBox);
         }
 
-        // Feedback buttons
+        // Minimal icon feedback row (preserves screen-reader & test text "Có" / "Chưa")
         if (reply.turn_id) {
           const fbRow = el("div", { className: "luna-feedback-row" });
-          fbRow.append(el("span", {}, "Hữu ích?"));
-          const upBtn = el(
-            "button",
-            {
-              type: "button",
-              className: "luna-fb-btn",
-              "aria-pressed": item.feedback === "helpful" ? "true" : "false"
-            },
-            "Có"
-          );
-          const downBtn = el(
-            "button",
-            {
-              type: "button",
-              className: "luna-fb-btn",
-              "aria-pressed": item.feedback === "not_helpful" ? "true" : "false"
-            },
-            "Chưa"
-          );
+          fbRow.append(el("span", {}, "Câu trả lời có hữu ích?"));
+          const fbBtns = el("div", { className: "luna-feedback-btns" });
+
+          const upBtn = el("button", {
+            type: "button",
+            className: "luna-fb-btn",
+            title: "Hữu ích",
+            "aria-pressed": item.feedback === "helpful" ? "true" : "false"
+          });
+          upBtn.append(createThumbSvg(true), el("span", { className: "luna-visually-hidden" }, "Có"));
+
+          const downBtn = el("button", {
+            type: "button",
+            className: "luna-fb-btn",
+            title: "Chưa hữu ích",
+            "aria-pressed": item.feedback === "not_helpful" ? "true" : "false"
+          });
+          downBtn.append(createThumbSvg(false), el("span", { className: "luna-visually-hidden" }, "Chưa"));
+
           upBtn.addEventListener("click", async () => {
             item.feedback = "helpful";
             persist();
@@ -594,7 +952,8 @@ export function mountLunaWidget(options = {}) {
             await client.sendFeedback(reply.turn_id, "not_helpful").catch(() => undefined);
             announce("Cảm ơn bạn đã góp ý.");
           });
-          fbRow.append(upBtn, downBtn);
+          fbBtns.append(upBtn, downBtn);
+          fbRow.append(fbBtns);
           wrap.append(fbRow);
         }
       }
@@ -603,18 +962,32 @@ export function mountLunaWidget(options = {}) {
     }
 
     if (busy) {
-      const loading = el("div", { className: "luna-loading", "aria-busy": "true" });
-      loading.append(el("progress", {}), el("span", {}, "Luna đang kiểm tra dữ liệu..."));
-      messagesEl.append(loading);
+      messagesEl.append(renderLoadingBlock());
     }
 
     messagesEl.scrollTop = messagesEl.scrollHeight;
   }
 
+  function clearLoadingTimer() {
+    if (loadingStageTimer) {
+      globalThis.clearTimeout(loadingStageTimer);
+      loadingStageTimer = null;
+    }
+  }
+
   function setBusy(nextBusy) {
     busy = nextBusy;
-    submitBtn.disabled = nextBusy;
-    textarea.disabled = nextBusy;
+    clearLoadingTimer();
+    if (nextBusy) {
+      loadingStageText = "Luna đang tìm mẫu và kiểm tra giá...";
+      loadingStageTimer = globalThis.setTimeout(() => {
+        if (!busy) return;
+        loadingStageText = "Đang đối chiếu dữ liệu mới nhất...";
+        const txtNode = messagesEl.querySelector(".luna-thinking-text");
+        if (txtNode) txtNode.textContent = loadingStageText;
+      }, 2100);
+    }
+    syncComposerState();
     renderMessages();
   }
 
@@ -633,11 +1006,18 @@ export function mountLunaWidget(options = {}) {
         reply,
         feedback: null
       });
+      if (!state.open) {
+        unreadCount += 1;
+      }
       persist();
+      syncLauncherIndicators();
       announce("Luna vừa phản hồi.");
     } catch (err) {
       const code = err?.code || err?.message || "NETWORK_ERROR";
-      const isRetryable = code !== "SESSION_EXPIRED" && code !== "INVALID_REQUEST" && code !== "MESSAGE_ID_CONFLICT";
+      const isRetryable =
+        code !== "SESSION_EXPIRED" &&
+        code !== "INVALID_REQUEST" &&
+        code !== "MESSAGE_ID_CONFLICT";
       lastFailedTurn = isRetryable ? turn : null;
       state.messages = state.messages.filter((m) => m.role !== "error");
       state.messages.push({
@@ -646,14 +1026,16 @@ export function mountLunaWidget(options = {}) {
           err?.userMessage ||
           (code === "SESSION_EXPIRED"
             ? "Phiên trước đã hết hạn. Bạn gửi lại câu hỏi để bắt đầu phiên mới nhé."
-            : "Không thể kết nối máy chủ tư vấn lúc này. Bạn có thể bấm Thử lại hoặc tiếp tục xem đèn trên web."),
+            : "Kết nối tạm gián đoạn. Bạn có thể bấm Thử lại hoặc tiếp tục xem đèn trên web."),
         canRetry: isRetryable
       });
       persist();
       announce("Có lỗi xảy ra khi gửi tin nhắn.");
     } finally {
       setBusy(false);
-      textarea.focus();
+      if (state.open) {
+        textarea.focus();
+      }
     }
   }
 
@@ -674,25 +1056,29 @@ export function mountLunaWidget(options = {}) {
     state.messages.push({ role: "user", text });
     persist();
     textarea.value = "";
+    textarea.style.height = "";
     const turn = client.newTurn(text, retryOf);
     await executeTurn(turn);
   }
 
   async function retryLastFailedTurn() {
     if (!lastFailedTurn || busy) return;
-    // Retry preserves the EXACT SAME client_message_id and payload!
     await executeTurn(lastFailedTurn);
   }
 
   function openPanel() {
+    dismissProactive();
+    unreadCount = 0;
     if (!dialog.open) {
       dialog.show();
     }
     state.open = true;
+    backdrop.classList.add("is-open");
     launcher.setAttribute("aria-expanded", "true");
     refreshContextBar();
     renderMessages();
     persist();
+    syncLauncherIndicators();
     textarea.focus();
   }
 
@@ -701,8 +1087,10 @@ export function mountLunaWidget(options = {}) {
       dialog.close();
     }
     state.open = false;
+    backdrop.classList.remove("is-open");
     launcher.setAttribute("aria-expanded", "false");
     persist();
+    syncLauncherIndicators();
     launcher.focus();
   }
 
@@ -711,6 +1099,9 @@ export function mountLunaWidget(options = {}) {
     else openPanel();
   });
 
+  proactiveAskBtn.addEventListener("click", () => openPanel());
+  proactiveCloseBtn.addEventListener("click", () => dismissProactive());
+  backdrop.addEventListener("click", () => closePanel());
   closeBtn.addEventListener("click", () => closePanel());
 
   dialog.addEventListener("keydown", (e) => {
@@ -730,9 +1121,11 @@ export function mountLunaWidget(options = {}) {
   resetBtn.addEventListener("click", async () => {
     if (busy) return;
     lastFailedTurn = null;
+    unreadCount = 0;
     state.messages = [];
     await client.revokeSession();
     renderMessages();
+    syncLauncherIndicators();
     announce("Đã bắt đầu cuộc trò chuyện mới.");
     textarea.focus();
   });
@@ -740,6 +1133,11 @@ export function mountLunaWidget(options = {}) {
   form.addEventListener("submit", (e) => {
     e.preventDefault();
     submitUserText(textarea.value);
+  });
+
+  textarea.addEventListener("input", () => {
+    textarea.style.height = "auto";
+    textarea.style.height = `${Math.min(textarea.scrollHeight, 96)}px`;
   });
 
   textarea.addEventListener("keydown", (e) => {
@@ -750,27 +1148,38 @@ export function mountLunaWidget(options = {}) {
   });
 
   globalThis.addEventListener("hashchange", refreshContextBar);
+  globalThis.addEventListener("popstate", refreshContextBar);
   document.addEventListener("click", (e) => {
-    if (e.target && e.target.closest?.("#pdOpts [data-po]")) {
-      globalThis.setTimeout(refreshContextBar, 0);
+    if (e.target && (e.target.closest?.("#pdOpts [data-po]") || e.target.closest?.("[data-open]"))) {
+      globalThis.setTimeout(refreshContextBar, 40);
     }
   });
 
   refreshContextBar();
+  syncComposerState();
   renderMessages();
   if (state.open) {
     dialog.show();
+    backdrop.classList.add("is-open");
     launcher.setAttribute("aria-expanded", "true");
   }
+  syncLauncherIndicators();
 
-  return {
+  const api = {
     open: openPanel,
     close: closePanel,
+    ask(question) {
+      openPanel();
+      if (question) submitUserText(question);
+    },
     client,
     unmount() {
+      clearLoadingTimer();
       root.remove();
     }
   };
+  globalThis.LUNA_WIDGET = api;
+  return api;
 }
 
 if (typeof document !== "undefined" && !globalThis.LUNA_WIDGET_MANUAL_MOUNT) {
