@@ -260,6 +260,17 @@ describe("Phase 2–3 Single Agent M2 — Feature Flag, Adaptive Decisions, Sema
     // 1. Default flag is false
     const defaultCfg = loadConfig({ APP_ENV: "test", PAYLOAD_HMAC_KEY: TEST_HMAC });
     expect(defaultCfg.singleAgentEnabled).toBe(false);
+    const site = {
+      APP_ENV: "production", SITE_NAME: "tanhchatbot", LLM_ENABLED: "true", LLM_API_KEY: "mock-key"
+    };
+    expect(loadConfig(site).singleAgentEnabled).toBe(true);
+    expect(loadConfig({ ...site, APP_ENV: "staging" }).singleAgentEnabled).toBe(true);
+    expect(loadConfig({ ...site, SITE_NAME: "other" }).singleAgentEnabled).toBe(false);
+    expect(loadConfig({ ...site, SINGLE_AGENT_ENABLED: "false" }).singleAgentEnabled).toBe(false);
+    expect(loadConfig({ ...site, LLM_ENABLED: "false" }).singleAgentEnabled).toBe(false);
+    expect(loadConfig({ ...site, LLM_API_KEY: "" }).singleAgentEnabled).toBe(false);
+    expect(loadConfig({ ...site, LLM_MODEL: "other" }).singleAgentEnabled).toBe(false);
+    expect(loadConfig({ ...site, APP_ENV: "local" }).singleAgentEnabled).toBe(false);
 
     // 2. Browser cannot pass single_agent / use_agent in POST /api/chat (strict Zod schema rejects 422!)
     const rtStrict = await createAppRuntime({

@@ -311,6 +311,16 @@ export function createChatHandler(runtime: AppRuntime): (request: Request) => Pr
     });
 
     const headers: Record<string, string> = {};
+    // Only controlled labels and timings. Never expose provider text, credentials or user data.
+    const route = result.route === "single_agent" ? "m2" :
+      result.route === "single_agent_fallback_m1" ? "fallback" : result.replayed ? "replay" : "m1";
+    headers["Server-Timing"] = [
+      `luna;desc="${route}";dur=${Math.round(performance.now() - started)}`,
+      ...result.attempts.map((a) => {
+        const model = a.deepseek ? `-deepseek-${a.deepseek}` : "";
+        return `${a.stage};desc="${a.status}${model}";dur=${a.latency_ms}`;
+      })
+    ].join(", ");
     if ("retry_after_seconds" in result.body && result.body.retry_after_seconds) {
       headers["Retry-After"] = String(result.body.retry_after_seconds);
     }

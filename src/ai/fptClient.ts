@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { AppConfig } from "../config/env.js";
+import { DEFAULT_FPT_BASE_URL, DEFAULT_FPT_MODEL, type AppConfig } from "../config/env.js";
 import type { LunaRepository } from "../db/repository.js";
 import { redactPii } from "./privacy.js";
 
@@ -242,6 +242,7 @@ export interface LlmAttemptRecord {
   request_id?: string | null;
   error_summary?: string;
   mock?: boolean;
+  deepseek?: "confirmed" | "requested";
 }
 
 export interface LlmUsageSummary {
@@ -1207,6 +1208,9 @@ export class FptDeepSeekClient {
         attempt: params.attemptNumber,
         status: "ok",
         http_status: res.status,
+        ...(c.llmBaseUrl.replace(/\/+$/, "") === DEFAULT_FPT_BASE_URL && c.llmModel === DEFAULT_FPT_MODEL
+          ? { deepseek: payload.model === DEFAULT_FPT_MODEL ? "confirmed" as const : "requested" as const }
+          : {}),
         finish_reason: finishReason,
         latency_ms: latency,
         input_tokens: inputTokens,

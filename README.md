@@ -1,6 +1,6 @@
 # Luna Chatbot MVP
 
-**Bản nâng cấp Single Agent** · [Hướng dẫn chạy thử, đối chứng M1/M2 và quay lui](docs/SINGLE_AGENT.md). Mặc định server chạy M1 với các bản sửa nghiệp vụ. Chạy `npm run benchmark:m1-m2` để thử cả hai chế độ ngoại tuyến.
+**Bản nâng cấp Single Agent** · [Hướng dẫn chạy thử, đối chứng M1/M2 và quay lui](docs/SINGLE_AGENT.md). Site Netlify `tanhchatbot` ưu tiên M2 khi đã bật DeepSeek qua FPT. Đặt `SINGLE_AGENT_ENABLED=false` để dùng M1. Chạy `npm run benchmark:m1-m2` để thử cả hai chế độ ngoại tuyến.
 
 Trợ lý tư vấn đèn học, đèn ngủ và phụ kiện cho website bán hàng **Luna** (`https://denhocluna.netlify.app`), triển khai theo mô hình **hai tài khoản Netlify độc lập**:
 

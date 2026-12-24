@@ -1,6 +1,10 @@
 # Luna · Chạy thử và đánh giá Single Agent
 
-Bản nâng cấp cục bộ ngày 24/12/2026 dựa trên commit `784b33d`. Hợp đồng HTTP, cơ chế xác thực theo phiên và schema PostgreSQL được giữ nguyên. Không cần migration mới. Mặc định máy chủ dùng M1. Chưa mở M2 cho khách.
+Bản nâng cấp ngày 24/12/2026 dựa trên commit `784b33d`. Cấu trúc JSON, cơ chế xác thực theo phiên và schema PostgreSQL được giữ nguyên. Không cần migration mới.
+
+Riêng Netlify site `tanhchatbot` với `APP_ENV=staging` hoặc `production`, máy chủ chọn M2 khi đã bật FPT, có khóa và dùng đúng endpoint mặc định cùng model `DeepSeek-V4.1-Flash-1214`. [Netlify cung cấp SITE_NAME cho Functions](https://docs.netlify.com/build/functions/environment-variables/). Cờ `SINGLE_AGENT_ENABLED` đặt tường minh ở server luôn được ưu tiên. Đặt `false` và triển khai lại để tắt M2. Với local và site khác, mặc định vẫn là M1.
+
+Đọc `Server-Timing` trên phản hồi HTTP của chat để phân biệt `m2` (Agent xử lý), `fallback` (quay về M1), `m1` và `replay`. Mỗi lần gọi mô hình có tên bước, kết quả và thời gian tính bằng ms. `ok-deepseek-confirmed` cho biết phản hồi hợp lệ có trường model trùng tên DeepSeek yêu cầu. `ok-deepseek-requested` cho biết yêu cầu gửi tới FPT chỉ định model đó, nhưng phản hồi không xác nhận đúng tên. Không đưa câu hỏi, mã phiên hay khóa vào thông tin đo này.
 
 ## Chọn chế độ
 

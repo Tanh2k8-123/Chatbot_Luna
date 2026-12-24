@@ -113,6 +113,12 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
 
   const llmBaseUrl = (env.LLM_BASE_URL || DEFAULT_FPT_BASE_URL).trim().replace(/\/+$/, "");
   const llmModel = (env.LLM_MODEL || DEFAULT_FPT_MODEL).trim();
+  // SITE_NAME comes from Netlify Functions, never from the browser or Host header.
+  // An explicit server override (especially false) always wins over this rollout.
+  const lunaM2Rollout = env.SITE_NAME === "tanhchatbot" &&
+    (appEnv === "staging" || appEnv === "production") &&
+    parseBool(env.LLM_ENABLED, false) && Boolean(env.LLM_API_KEY?.trim()) &&
+    llmBaseUrl.replace(/\/+$/, "") === DEFAULT_FPT_BASE_URL && llmModel === DEFAULT_FPT_MODEL;
 
   // Pilot hard cap: do not silently exceed 2 calls/turn or 12s deadline unless explicitly validated.
   const maxModelCallsPerTurn = Math.min(parseIntSafe(env.MAX_MODEL_CALLS_PER_TURN, 2, 0), 2);
@@ -147,7 +153,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     llmOutputMode: "json_schema",
     llmThinking: parseBool(env.LLM_THINKING, false),
     llmSynthesisEnabled: parseBool(env.LLM_SYNTHESIS_ENABLED, false),
-    singleAgentEnabled: parseBool(env.SINGLE_AGENT_ENABLED, false),
+    singleAgentEnabled: parseBool(env.SINGLE_AGENT_ENABLED, lunaM2Rollout),
     llmRpmBudget: parseIntSafe(env.LLM_RPM_BUDGET, 40, 1),
     llmTpmBudget: parseIntSafe(env.LLM_TPM_BUDGET, 1_200_000, 1000),
     dailyRequestLimit: parseIntSafe(env.DAILY_REQUEST_LIMIT, 500, 1),
