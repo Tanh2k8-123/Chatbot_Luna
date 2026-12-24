@@ -318,7 +318,11 @@ export function createChatHandler(runtime: AppRuntime): (request: Request) => Pr
       `luna;desc="${route}";dur=${Math.round(performance.now() - started)}`,
       ...result.attempts.map((a) => {
         const model = a.deepseek ? `-deepseek-${a.deepseek}` : "";
-        return `${a.stage};desc="${a.status}${model}";dur=${a.latency_ms}`;
+        const failure = a.status !== "schema_error" ? "" :
+          a.finish_reason === "length" ? "-length" :
+          a.error_summary === "json_parse_failed" ? "-json" :
+          a.error_summary?.startsWith("zod(") ? "-validation" : "-format";
+        return `${a.stage};desc="${a.status}${model}${failure}";dur=${a.latency_ms}`;
       })
     ].join(", ");
     if ("retry_after_seconds" in result.body && result.body.retry_after_seconds) {

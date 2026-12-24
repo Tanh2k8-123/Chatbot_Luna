@@ -166,20 +166,26 @@ export function selectApprovedGuidanceCode(
   rawMessage: string,
   proposedCode?: string | null
 ): ApprovedGuidanceCode {
-  if (proposedCode && proposedCode in APPROVED_GUIDANCE_TEMPLATES) {
-    return proposedCode as ApprovedGuidanceCode;
-  }
   const q = foldVi(rawMessage);
+  // A valid template identifier is not evidence of the customer's desk color.
+  const asksColor = /\b(?:phoi mau|hop mau|mau sac|mau nao hop|decor|tham my)\b/.test(q) ||
+    /\bmàu\b/iu.test(rawMessage.toLowerCase());
+  const whiteDesk = /\b(?:ban(?: hoc)? (?:mau )?trang|mat ban trang)\b/.test(q);
+  if (asksColor && whiteDesk) return "color_pairing_white_desk";
+  if (/\b(?:goc hoc|goc lam viec|ban hoc|mat ban|ban|phong|khong gian)\b.{0,20}\b(?:nho|hep|chat|gon)\b/.test(q)) {
+    return "small_desk_space";
+  }
+  if (proposedCode && ALLOWED_GUIDANCE_CODES.includes(proposedCode as ApprovedGuidanceCode)) {
+    if (!proposedCode.startsWith("color_pairing_")) return proposedCode as ApprovedGuidanceCode;
+    if (asksColor) return "color_pairing_general";
+  }
   if (/(?:goc doc sach|doc sach|bo tri goc|bo tri ban|sap xep ban|dat den)/.test(q)) {
     return "reading_corner_layout";
   }
   if (/(?:chat|vuong|nho|gon|ky tuc|ktx|hep|tiet kiem)/.test(q)) {
     return "small_desk_space";
   }
-  if (/(?:ban trang|mau trang)/.test(q) && /(?:mau|phoi|hop|decor)/.test(q)) {
-    return "color_pairing_white_desk";
-  }
-  if (/(?:mau|phoi|tham my|decor|phong cach)/.test(q)) {
+  if (asksColor || /(?:phoi|tham my|decor|phong cach)/.test(q)) {
     return "color_pairing_general";
   }
   if (/(?:den ngu|phong ngu|dau giuong)/.test(q)) {

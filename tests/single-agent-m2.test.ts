@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { loadConfig } from "../src/config/env.js";
+import { renderApprovedGeneralGuidance } from "../src/domain/grounding.js";
 import { createPGliteDatabase, type Database } from "../src/db/database.js";
 import { generateSessionToken, hashSessionToken } from "../src/db/repository.js";
 import { createChatHandler, createSessionsHandler } from "../src/server/handlers.js";
@@ -15,6 +16,14 @@ const G0_CATALOG = JSON.parse(
 const TEST_HMAC = "single-agent-m2-hmac-key-32bytes!!";
 const FIXED_NOW = new Date("2026-12-23T11:00:00+07:00");
 const STORE_ORIGIN = "https://denhocluna.netlify.app";
+
+it("grounding overrides a wrong desk color proposed by the live planner", () => {
+  const small = renderApprovedGeneralGuidance("Góc học hơi chật nên bố trí đèn thế nào?", "color_pairing_white_desk");
+  expect(small.code).toBe("small_desk_space");
+  expect(small.text).not.toContain("Bàn màu trắng");
+  expect(renderApprovedGeneralGuidance("Bàn trắng hợp màu đèn nào?", "small_desk_space").code)
+    .toBe("color_pairing_white_desk");
+});
 
 function mockAgentResponse(payload: Record<string, unknown>, promptTokens = 180, completionTokens = 70): Response {
   const full = {
