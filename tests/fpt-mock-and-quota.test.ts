@@ -269,6 +269,35 @@ describe("FPT DeepSeek mock contract, PII redaction, error recovery & shared Pos
     expect(Number(row?.reserved_cost_usd)).toBeGreaterThan(0);
   });
 
+  it("checks strict Agent schema and blocks over-budget prompts before sending", async () => {
+    const { AGENT_STEP_JSON_SCHEMA, FptDeepSeekClient } = await import("../src/ai/fptClient.js");
+    function checkSchema(schema: unknown) {
+      if (!schema || typeof schema !== "object") return;
+      if ("properties" in schema && schema.properties && typeof schema.properties === "object") {
+        expect(schema).toMatchObject({ additionalProperties: false });
+        expect("required" in schema && schema.required).toEqual(Object.keys(schema.properties));
+      }
+      Object.values(schema).forEach(checkSchema);
+    }
+    checkSchema(AGENT_STEP_JSON_SCHEMA);
+    const config = loadConfig({
+      APP_ENV: "test", LLM_ENABLED: "true", LLM_API_KEY: "mock",
+      MAX_MODEL_INPUT_TOKENS: "200", MODEL_TIMEOUT_SECONDS: "9", TOOL_TIMEOUT_MS: "4000"
+    });
+    expect(config.modelTimeoutSeconds).toBe(5);
+    expect(config.toolTimeoutMs).toBe(1500);
+    let sent = 0;
+    const client = new FptDeepSeekClient({
+      config, fetchImpl: async () => { sent++; return Response.json({}); }
+    });
+    const result = await client.planAgentStep({
+      step: 1, redactedMessage: "Tìm đèn cho bàn học nhỏ", pageContext: null,
+      minimalState: {}, recentTurns: [], remainingMs: 4000, attemptNumber: 1
+    });
+    expect(result).toMatchObject({ ok: false, code: "QUOTA_EXCEEDED", retryable: false });
+    expect(sent).toBe(0);
+  });
+
   it("floors fractional remainingMs so AbortSignal.timeout never throws RangeError on Node 22", async () => {
     const { FptDeepSeekClient } = await import("../src/ai/fptClient.js");
     const config = loadConfig({

@@ -45,6 +45,7 @@ function foldText(text: string): string {
 function docMatchesTopic(doc: KnowledgeDocument, topic: string): boolean {
   if (doc.topics && doc.topics.includes(topic)) return true;
   if (doc.clauses.some((c) => c.topic === topic || c.clause_id === topic)) return true;
+  if (doc.topics?.length || doc.clauses.some((c) => c.topic)) return false;
 
   const keywords = TOPIC_KEYWORDS[topic] ?? [topic];
   const haystack = foldText(
@@ -63,12 +64,12 @@ function isWithinEffectiveWindow(doc: KnowledgeDocument, now: Date): "active" | 
   const nowMs = now.getTime();
   if (doc.effective_from) {
     const fromMs = Date.parse(doc.effective_from);
-    if (!Number.isNaN(fromMs) && nowMs < fromMs) return "not_started";
+    if (!Number.isFinite(fromMs) || nowMs < fromMs) return "not_started";
   }
   if (doc.effective_to) {
     const toMs = Date.parse(doc.effective_to);
     // Strict half-open interval [effective_from, effective_to): now >= effective_to is EXPIRED!
-    if (!Number.isNaN(toMs) && nowMs >= toMs) return "expired";
+    if (!Number.isFinite(toMs) || nowMs >= toMs) return "expired";
   }
   return "active";
 }
@@ -135,7 +136,8 @@ export class KnowledgeService {
     // Filter to matching kind & topic first so we can report accurate reason (wrong_channel vs expired vs not_found)
     const kindTopicDocs = this.documents.filter((doc) => {
       if (doc.kind !== input.kind) return false;
-      if (doc.revoked_at && Date.parse(doc.revoked_at) <= now.getTime()) return false;
+      if (!doc.approved_at || !(Date.parse(doc.approved_at) <= now.getTime())) return false;
+      if (doc.revoked_at && !(Date.parse(doc.revoked_at) > now.getTime())) return false;
       return docMatchesTopic(doc, input.topic);
     });
 
@@ -198,18 +200,26 @@ export class KnowledgeService {
           ? productSpecific
           : scopedDocs;
 
-    // Conflict detection (OD-13)
-    if (hasConflictingContent(bestTier)) {
+    // A policy can contain unrelated clauses. Restrict both the rendered text
+    // and its citations to the requested topic before checking for conflicts.
+    const relevant = bestTier.flatMap((doc) => {
+      const clauses = doc.clauses.filter((c) => (c.topic ?? c.clause_id) === input.topic);
+      if (clauses.length) return [{ ...doc, clauses, content: undefined }];
+      if ((doc.topics?.length ?? 0) > 1 || doc.clauses.some((c) => c.topic)) return [];
+      return [doc];
+    });
+    if (!relevant.length) return { status: "not_found", documents: [] };
+    if (hasConflictingContent(relevant)) {
       return {
         status: "conflict",
         documents: [],
-        conflict_documents: bestTier
+        conflict_documents: relevant
       };
     }
 
     return {
       status: "matched",
-      documents: bestTier
+      documents: relevant
     };
   }
 }

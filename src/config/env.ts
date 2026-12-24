@@ -57,6 +57,7 @@ export interface AppConfig {
   llmOutputMode: "json_schema";
   llmThinking: boolean;
   llmSynthesisEnabled: boolean;
+  singleAgentEnabled: boolean;
   llmRpmBudget: number;
   llmTpmBudget: number;
   dailyRequestLimit: number;
@@ -146,6 +147,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     llmOutputMode: "json_schema",
     llmThinking: parseBool(env.LLM_THINKING, false),
     llmSynthesisEnabled: parseBool(env.LLM_SYNTHESIS_ENABLED, false),
+    singleAgentEnabled: parseBool(env.SINGLE_AGENT_ENABLED, false),
     llmRpmBudget: parseIntSafe(env.LLM_RPM_BUDGET, 40, 1),
     llmTpmBudget: parseIntSafe(env.LLM_TPM_BUDGET, 1_200_000, 1000),
     dailyRequestLimit: parseIntSafe(env.DAILY_REQUEST_LIMIT, 500, 1),
@@ -157,13 +159,13 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     maxParallelTools,
     maxMessageChars: parseIntSafe(env.MAX_MESSAGE_CHARS, 2000, 100),
     maxRequestBodyBytes: 16 * 1024,
-    maxModelInputTokens: parseIntSafe(env.MAX_MODEL_INPUT_TOKENS, 3000, 200),
-    maxModelOutputTokens: parseIntSafe(env.MAX_MODEL_OUTPUT_TOKENS, 500, 64),
-    maxContextTurns: parseIntSafe(env.MAX_CONTEXT_TURNS, 4, 0),
+    maxModelInputTokens: Math.min(3000, parseIntSafe(env.MAX_MODEL_INPUT_TOKENS, 3000, 200)),
+    maxModelOutputTokens: Math.min(500, parseIntSafe(env.MAX_MODEL_OUTPUT_TOKENS, 500, 64)),
+    maxContextTurns: Math.min(4, parseIntSafe(env.MAX_CONTEXT_TURNS, 4, 0)),
     turnDeadlineSeconds,
     turnFinalizeReserveSeconds: parseIntSafe(env.TURN_FINALIZE_RESERVE_SECONDS, 1, 1),
-    modelTimeoutSeconds: parseFloatSafe(env.MODEL_TIMEOUT_SECONDS, 5, 0.2),
-    toolTimeoutMs: parseIntSafe(env.TOOL_TIMEOUT_MS, 1500, 100),
+    modelTimeoutSeconds: Math.min(5, parseFloatSafe(env.MODEL_TIMEOUT_SECONDS, 5, 0.2)),
+    toolTimeoutMs: Math.min(1500, parseIntSafe(env.TOOL_TIMEOUT_MS, 1500, 100)),
     modelConcurrency: parseIntSafe(env.MODEL_CONCURRENCY, 5, 1),
     modelQueueTimeoutMs: parseIntSafe(env.MODEL_QUEUE_TIMEOUT_MS, 250, 10),
     sessionTtlHours: parseIntSafe(env.SESSION_TTL_HOURS, 24, 1),

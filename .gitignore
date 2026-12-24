@@ -26,3 +26,4 @@ backend/data/candidate/
 *.log
 tmp/
 evals/latest-eval-report.json
+evals/latest-m1-m2-benchmark.json

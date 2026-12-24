@@ -59,6 +59,9 @@ jobs:
       - name: Run 100-case evaluation suite (offline + mock FPT)
         run: npm run test:evals
 
+      - name: Compare M1 and M2 with offline fixtures
+        run: npm run benchmark:m1-m2
+
       - name: Verify no forbidden files leaked into public/
         run: |
           test ! -e public/.env

@@ -271,6 +271,7 @@ export function createChatHandler(runtime: AppRuntime): (request: Request) => Pr
 
     const result = await runtime.engine.handleTurn({
       tokenHash,
+      requestStartedMs: started,
       requestId,
       body: validated.data,
       overrides: runtime.overrides
@@ -280,7 +281,16 @@ export function createChatHandler(runtime: AppRuntime): (request: Request) => Pr
       request_id: requestId,
       http_status: result.httpStatus,
       route: result.route,
+      route_reason: result.metrics?.route_reason ?? result.route,
+      stop_reason: result.metrics?.stop_reason ?? "completed",
+      agent_fallback_reason: result.metrics?.agent_fallback_reason ?? null,
+      peak_parallel_tools: result.metrics?.peak_parallel_tools ?? 0,
+      dedup_blocked: result.metrics?.dedup_blocked ?? 0,
+      unreconciled: result.usage.unreconciled,
       model_calls: result.modelCalls,
+      model_retries: result.metrics?.model_retries ?? 0,
+      tool_calls: result.metrics?.tool_calls ?? 0,
+      source_reads: result.metrics?.source_reads ?? 0,
       input_tokens: result.usage.input_tokens,
       output_tokens: result.usage.output_tokens,
       latency_ms: Math.round(performance.now() - started),

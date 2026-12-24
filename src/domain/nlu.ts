@@ -21,6 +21,10 @@ export interface ParsedBudget {
   budget_min_vnd: number | null;
   budget_operator: BudgetOperator | null;
   preferred_budget_vnd: number | null;
+  clear_hard_budget: boolean;
+  keep_hard_budget: boolean;
+  explicit_raise_or_replace: boolean;
+  contradiction_message: string | null;
 }
 
 function parseMoneyToken(numRaw: string, unitRaw: string | undefined): number | null {
@@ -43,101 +47,145 @@ function parseMoneyToken(numRaw: string, unitRaw: string | undefined): number | 
   return val;
 }
 
+function maskSpan(text: string, start: number, length: number): string {
+  return text.slice(0, start) + " ".repeat(length) + text.slice(start + length);
+}
+
 export function parseBudget(rawText: string): ParsedBudget {
   const text = foldVi(rawText);
+  let remaining = text;
 
-  // Range: "tu 100k den 200k" / "100k - 200k"
+  let budget_amount_vnd: number | null = null;
+  let budget_min_vnd: number | null = null;
+  let budget_operator: BudgetOperator | null = null;
+  let preferred_budget_vnd: number | null = null;
+  let contradiction_message: string | null = null;
+
+  const clear_hard_budget =
+    /(?:bo\s+(?:gioi han|tran|muc)\s*(?:gia|ngan sach)?|khong\s+gioi han\s+(?:gia|ngan sach)|ko\s+gioi han\s+(?:gia|ngan sach)|gia\s+nao\s+cung\s+duoc|khong\s+quan\s+trong\s+gia|khong\s+can\s+tran\s+gia)/.test(
+      text
+    );
+
+  const keep_hard_budget =
+    /(?:giu\s+(?:nguyen\s+)?(?:tran|gioi han|muc)\s*(?:gia|ngan sach)?\s*(?:cu)?|van\s+giu\s+tran|van\s+duoi\s+muc\s+cu)/.test(
+      text
+    );
+
+  const explicit_raise_or_replace =
+    /(?:doi\s+sang|chuyen\s+sang|nang\s+len|tang\s+len|noi\s+len|doi\s+thanh)\s+(?:khoang|tam|co|quanh|xap xi|~)/.test(
+      text
+    );
+
+  const hardMatches: Array<{ op: BudgetOperator; min: number | null; max: number }> = [];
+
+  // 1. Range: "tu 100k den 200k" / "100k - 200k"
   const rangeRe =
-    /(?:tu\s+)?(\d+(?:[.,]\d+)?)\s*(k|nghin|ngan|canh|tr|trieu|d|vnd)?\s*(?:den|toi|-|~)\s*(\d+(?:[.,]\d+)?)\s*(k|nghin|ngan|canh|tr|trieu|d|vnd)/;
-  const rangeMatch = rangeRe.exec(text);
+    /(?:tu\s+)?(\d+(?:[.,]\d+)?)\s*(k|nghin|ngan|canh|tr|trieu|d|vnd)?\s*(?:den|toi|-|~)\s*(\d+(?:[.,]\d+)?)\s*(k|nghin|ngan|canh|tr|trieu|d|vnd)\b/;
+  const rangeMatch = rangeRe.exec(remaining);
   if (rangeMatch?.[1] && rangeMatch[3]) {
     const unit2 = rangeMatch[4];
     const unit1 = rangeMatch[2] || unit2;
     const minV = parseMoneyToken(rangeMatch[1], unit1);
     const maxV = parseMoneyToken(rangeMatch[3], unit2);
-    if (minV && maxV && minV <= maxV) {
-      return {
-        budget_min_vnd: minV,
-        budget_amount_vnd: maxV,
-        budget_operator: "range",
-        preferred_budget_vnd: null
-      };
+    if (minV && maxV) {
+      if (minV <= maxV) {
+        hardMatches.push({ op: "range", min: minV, max: maxV });
+      } else {
+        contradiction_message =
+          "Khoảng ngân sách bạn nêu có mức thấp lớn hơn mức cao. Bạn xác nhận lại khoảng giá mong muốn nhé.";
+      }
+      remaining = maskSpan(remaining, rangeMatch.index, rangeMatch[0].length);
     }
   }
 
-  // Strictly less than: "duoi 150k", "nho hon 200k", "chua toi 150k", "< 200k"
+  // 2. Strictly less than: "duoi 150k", "nho hon 200k", "chua toi 150k", "< 200k"
   const ltRe =
     /(?:duoi|nho hon|it hon|chua toi|thap hon|<)\s*(\d+(?:[.,]\d+)?)\s*(k|nghin|ngan|canh|tr|trieu|d|vnd)?\b/;
-  const ltMatch = ltRe.exec(text);
+  const ltMatch = ltRe.exec(remaining);
   if (ltMatch?.[1]) {
-    const amount = parseMoneyToken(ltMatch[1], ltMatch[2] ?? (Number(ltMatch[1]) < 1000 ? "k" : "d"));
+    const amount = parseMoneyToken(
+      ltMatch[1],
+      ltMatch[2] ?? (Number(ltMatch[1]) < 1000 ? "k" : "d")
+    );
     if (amount) {
-      return {
-        budget_amount_vnd: amount,
-        budget_min_vnd: null,
-        budget_operator: "lt",
-        preferred_budget_vnd: null
-      };
+      hardMatches.push({ op: "lt", min: null, max: amount });
+      remaining = maskSpan(remaining, ltMatch.index, ltMatch[0].length);
     }
   }
 
-  // Less than or equal: "toi da 200k", "khong qua 200k", "<= 200k", "tro xuong", "do lai", "cao nhat"
+  // 3. Less than or equal: "toi da 200k", "khong qua 200k", "<= 200k", "tro xuong", "do lai", "cao nhat"
   const lteRe =
     /(?:toi da|khong qua|ko qua|k qua|cao nhat|<=|toi muc|len toi|len den|tang len toi da|tang len)\s*(\d+(?:[.,]\d+)?)\s*(k|nghin|ngan|canh|tr|trieu|d|vnd)?\b/;
-  const lteMatch = lteRe.exec(text);
+  const lteMatch = lteRe.exec(remaining);
   if (lteMatch?.[1]) {
     const amount = parseMoneyToken(
       lteMatch[1],
       lteMatch[2] ?? (Number(lteMatch[1]) < 1000 ? "k" : "d")
     );
     if (amount) {
-      return {
-        budget_amount_vnd: amount,
-        budget_min_vnd: null,
-        budget_operator: "lte",
-        preferred_budget_vnd: null
-      };
-    }
-  }
-  const lteSuffixRe =
-    /(\d+(?:[.,]\d+)?)\s*(k|nghin|ngan|canh|tr|trieu|d|vnd)\s*(?:tro xuong|do lai)/;
-  const lteSuffixMatch = lteSuffixRe.exec(text);
-  if (lteSuffixMatch?.[1]) {
-    const amount = parseMoneyToken(lteSuffixMatch[1], lteSuffixMatch[2]);
-    if (amount) {
-      return {
-        budget_amount_vnd: amount,
-        budget_min_vnd: null,
-        budget_operator: "lte",
-        preferred_budget_vnd: null
-      };
+      hardMatches.push({ op: "lte", min: null, max: amount });
+      remaining = maskSpan(remaining, lteMatch.index, lteMatch[0].length);
     }
   }
 
-  // Approximate / soft budget: "khoang 150k", "tam 150k", "co 150k", "quanh 150k"
-  const approxRe =
-    /(?:khoang|tam|co|quanh|xap xi|~)\s*(\d+(?:[.,]\d+)?)\s*(k|nghin|ngan|canh|tr|trieu|d|vnd)?\b/;
-  const approxMatch = approxRe.exec(text);
-  if (approxMatch?.[1]) {
-    const amount = parseMoneyToken(
-      approxMatch[1],
-      approxMatch[2] ?? (Number(approxMatch[1]) < 1000 ? "k" : "d")
-    );
+  const lteSuffixRe =
+    /(\d+(?:[.,]\d+)?)\s*(k|nghin|ngan|canh|tr|trieu|d|vnd)\s*(?:tro xuong|do lai)/;
+  const lteSuffixMatch = lteSuffixRe.exec(remaining);
+  if (lteSuffixMatch?.[1]) {
+    const amount = parseMoneyToken(lteSuffixMatch[1], lteSuffixMatch[2]);
     if (amount) {
-      return {
-        budget_amount_vnd: null,
-        budget_min_vnd: null,
-        budget_operator: null,
-        preferred_budget_vnd: amount
-      };
+      hardMatches.push({ op: "lte", min: null, max: amount });
+      remaining = maskSpan(remaining, lteSuffixMatch.index, lteSuffixMatch[0].length);
+    }
+  }
+
+  // Check conflicting hard bounds in the same turn (e.g. "dưới 100k và từ 150k đến 200k" or "dưới 100k và trên 150k")
+  const gtRe = /(?:tren|lon hon|tu\s+tren|>)\s*(\d+(?:[.,]\d+)?)\s*(k|nghin|ngan|canh|tr|trieu|d|vnd)\b/;
+  const gtMatch = gtRe.exec(remaining);
+  if (gtMatch?.[1] && hardMatches.length > 0) {
+    const gtAmt = parseMoneyToken(gtMatch[1], gtMatch[2]);
+    if (gtAmt && hardMatches.some((h) => gtAmt >= h.max)) {
+      contradiction_message =
+        "Mức giá tối thiểu và trần giá bạn nêu trong cùng câu đang mâu thuẫn nhau. Bạn chốt giúp mình một khoảng giá cụ thể nhé.";
+    }
+  }
+
+  if (hardMatches.length > 1) {
+    const first = hardMatches[0]!;
+    const second = hardMatches[1]!;
+    if (first.max !== second.max || first.op !== second.op) {
+      contradiction_message =
+        "Bạn đang nêu hai giới hạn trần giá khác nhau trong cùng câu. Bạn muốn áp dụng giới hạn giá nào?";
+    }
+  } else if (hardMatches.length === 1) {
+    budget_operator = hardMatches[0]!.op;
+    budget_min_vnd = hardMatches[0]!.min;
+    budget_amount_vnd = hardMatches[0]!.max;
+  }
+
+  // 4. Approximate / soft budget (parsed INDEPENDENTLY so single-sentence cap + preference BOTH work!):
+  // Require explicit money unit (k/nghin/tr/d/vnd) or 5+ digit VND so phrases like "có 3 chế độ" never match.
+  const approxWithUnitRe =
+    /\b(?:uu tien\s+)?(?:khoang|tam|co|quanh|xap xi|~)\s*(\d+(?:[.,]\d+)?)\s*(k|nghin|ngan|canh|tr|trieu|d|vnd)\b/;
+  const approxNoUnitRe =
+    /\b(?:uu tien\s+)?(?:khoang|tam|quanh|xap xi)\s*(\d{2,3}[.,]\d{3}|\d{5,})\b/;
+  const approxMatch = approxWithUnitRe.exec(remaining) ?? approxNoUnitRe.exec(remaining);
+  if (approxMatch?.[1]) {
+    const amount = parseMoneyToken(approxMatch[1], approxMatch[2] ?? "d");
+    if (amount) {
+      preferred_budget_vnd = amount;
     }
   }
 
   return {
-    budget_amount_vnd: null,
-    budget_min_vnd: null,
-    budget_operator: null,
-    preferred_budget_vnd: null
+    budget_amount_vnd,
+    budget_min_vnd,
+    budget_operator,
+    preferred_budget_vnd,
+    clear_hard_budget,
+    keep_hard_budget,
+    explicit_raise_or_replace,
+    contradiction_message
   };
 }
 
@@ -150,6 +198,12 @@ export interface ParsedConstraints {
   unrequired_features: string[];
   require_in_stock: boolean | null;
   mount_type: "clamp" | "wall_mount" | "desk_stand" | "foldable" | null;
+  clear_mount_type: boolean;
+  contradictions: Array<{
+    kind: "budget_conflict" | "feature_conflict" | "stock_conflict";
+    message: string;
+    options: string[];
+  }>;
 }
 
 const FEATURE_PATTERNS: Array<{ key: string; patterns: string[] }> = [
@@ -179,68 +233,112 @@ export function parseConstraints(rawText: string): ParsedConstraints {
   }
 
   let mount_type: ParsedConstraints["mount_type"] = null;
-  if (/\b(?:kep ban|den kep|loai kep)\b/.test(text)) mount_type = "clamp";
-  else if (/\b(?:gan tuong|dan tuong|treo tuong)\b/.test(text)) mount_type = "wall_mount";
-  else if (/\b(?:gap gon)\b/.test(text)) mount_type = "foldable";
-  else if (/\b(?:de ban)\b/.test(text)) mount_type = "desk_stand";
+  const clear_mount_type =
+    /(?:khong can|ko can|bo yeu cau|kieu lap nao cung duoc)\s+(?:loai\s+|den\s+)?(?:kep ban|kep|gan tuong|dan tuong|treo tuong|gap gon|de ban)\b/.test(
+      text
+    );
+  if (!clear_mount_type) {
+    if (/\b(?:kep ban|den kep|loai kep)\b/.test(text)) mount_type = "clamp";
+    else if (/\b(?:gan tuong|dan tuong|treo tuong)\b/.test(text)) mount_type = "wall_mount";
+    else if (/\b(?:gap gon)\b/.test(text)) mount_type = "foldable";
+    else if (/\b(?:de ban)\b/.test(text)) mount_type = "desk_stand";
+  }
 
   const required_features: string[] = [];
   const preferred_features: string[] = [];
   const excluded_features: string[] = [];
   const unrequired_features: string[] = [];
+  const contradictions: ParsedConstraints["contradictions"] = [];
 
   for (const { key, patterns } of FEATURE_PATTERNS) {
     const joined = patterns.map((p) => p.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join("|");
     const mentionRe = new RegExp(`\\b(?:${joined})\\b`);
     if (!mentionRe.test(text)) continue;
 
+    let residual = text;
+
     // 1. Unrequire: "khong can remote", "bo yeu cau remote"
     const unreqRe = new RegExp(
-      `(?:khong can|ko can|k can|bo yeu cau|khong nhat thiet)\\s+(?:co\\s+|loai\\s+|mau\\s+)?(?:${joined})\\b`
+      `(?:khong can|ko can|k can|bo yeu cau|khong nhat thiet|khong bat buoc)\\s+(?:phai\\s+)?(?:co\\s+|loai\\s+|mau\\s+)?(?:${joined})\\b`,
+      "g"
     );
-    if (unreqRe.test(text)) {
+    const hasUnreq = unreqRe.test(residual);
+    if (hasUnreq) {
       unrequired_features.push(key);
-      continue;
+      residual = residual.replace(unreqRe, " ");
     }
 
     // 2. Exclude: "khong lay loai co remote", "khong lay remote", "khong remote", "loai khong co remote", "tranh remote"
     const exclRe = new RegExp(
-      `(?:khong lay|ko lay|k lay|tranh|bo qua|loai khong|ban khong|khong co|ko co|khong)\\s+(?:loai\\s+|mau\\s+|ban\\s+)?(?:co\\s+)?(?:${joined})\\b`
+      `(?:khong lay|ko lay|k lay|tranh|bo qua|loai khong|ban khong|mau khong|khong co|ko co|khong)\\s+(?:loai\\s+|mau\\s+|ban\\s+|den\\s+)?(?:co\\s+)?(?:${joined})\\b`,
+      "g"
     );
-    if (exclRe.test(text)) {
+    const hasExcl = exclRe.test(residual);
+    if (hasExcl) {
       excluded_features.push(key);
-      continue;
+      residual = residual.replace(exclRe, " ");
     }
 
     // 3. Preferred: "co remote cang tot", "uu tien remote", "neu co remote thi tot"
     const prefRe = new RegExp(
-      `(?:uu tien\\s+(?:co\\s+)?(?:${joined})|(?:co\\s+)?(?:${joined})\\s*(?:cang tot|thi tot|cung duoc|neu co))`
+      `(?:uu tien\\s+(?:co\\s+)?(?:${joined})|(?:co\\s+)?(?:${joined})\\s*(?:cang tot|thi tot|cung duoc|neu co))`,
+      "g"
     );
-    if (prefRe.test(text)) {
+    const hasPref = prefRe.test(residual);
+    if (hasPref) {
       preferred_features.push(key);
-      continue;
+      residual = residual.replace(prefRe, " ");
     }
 
-    // 4. Required: explicit search/need with feature
-    required_features.push(key);
+    // 4. Required: remaining positive mention in the sentence (catches both normal requirement & contradiction!)
+    if (mentionRe.test(residual)) {
+      required_features.push(key);
+    }
   }
 
   let require_in_stock: boolean | null = null;
-  if (/(?:khong can|ko can|bo yeu cau)\s+(?:co san|con hang|san hang)/.test(text)) {
+  const unreqStockRe =
+    /(?:khong can|ko can|k can|bo yeu cau|khong nhat thiet|khong bat buoc)\s+(?:phai\s+)?(?:hang\s+)?(?:co san|con hang|san hang)/;
+  const reqStockRe =
+    /(?:phai\s+(?:co san|con hang|san hang)|bat buoc\s+(?:phai\s+)?(?:co san|con hang|san hang)|chi lay\s+(?:hang\s+|mau\s+|loai\s+|den\s+)?(?:co san|con hang|san hang)|(?:co san|con hang|san hang)\s+moi lay|can\s+(?:hang\s+)?(?:co san|con hang|san hang)|(?:phai|can|bat buoc)\s+co\s+hang\s+san|\bsan hang\b)/;
+
+  const hasUnreqStock = unreqStockRe.test(text);
+  const residualForStock = hasUnreqStock ? text.replace(unreqStockRe, " ") : text;
+  const hasReqStock = reqStockRe.test(residualForStock);
+
+  if (hasUnreqStock && hasReqStock) {
+    contradictions.push({
+      kind: "stock_conflict",
+      message:
+        "Bạn vừa yêu cầu bắt buộc còn hàng vừa nói không cần còn hàng. Bạn muốn lọc bắt buộc có sẵn hàng hay cho phép xem cả mẫu cần kiểm tra tồn kho?",
+      options: ["Bắt buộc còn hàng", "Không cần còn hàng cũng được"]
+    });
+  } else if (hasUnreqStock) {
     require_in_stock = false;
-  } else if (/(?:phai co san|phai con hang|co san moi lay|can co san|bat buoc co san|san hang)/.test(text)) {
+  } else if (hasReqStock) {
     require_in_stock = true;
+  }
+
+  const budget = parseBudget(rawText);
+  if (budget.contradiction_message) {
+    contradictions.push({
+      kind: "budget_conflict",
+      message: budget.contradiction_message,
+      options: ["Dưới 100k", "Dưới 150k", "Dưới 200k"]
+    });
   }
 
   return {
     category,
-    budget: parseBudget(rawText),
+    budget,
     required_features,
     preferred_features,
     excluded_features,
     unrequired_features,
     require_in_stock,
-    mount_type
+    mount_type,
+    clear_mount_type,
+    contradictions
   };
 }
 
@@ -337,7 +435,12 @@ export function resolveCatalogTargets(
   }
 
   // Also check variant labels directly if no product matched yet (e.g., "ban A remote", "den B ban kep", "N111", "A1")
-  if (matchedVariants.length === 0) {
+  // A generic option label such as "Có remote" is also a common search filter.
+  // It must not turn a category search into a request for one arbitrary SKU.
+  const pointsToPage = Boolean(pageContext?.product_id) && /\b(?:mau|den|ban|sp|san pham|cai) nay\b/.test(text);
+  const isFilterSearch = !pointsToPage &&
+    matchedProducts.length === 0 && detectIntents(rawText, false).some((i) => i.kind === "recommend");
+  if (matchedVariants.length === 0 && !isFilterSearch && !(pointsToPage && !matchedProducts.length)) {
     const candidateVariants =
       matchedProducts.length > 0
         ? snapshot.variants.filter((v) =>
@@ -355,7 +458,12 @@ export function resolveCatalogTargets(
       const hasCompareConjunction = /\b(?:va|voi|hay|lech|chenh|so sanh|khac gi|khac nhau)\b/.test(
         text
       );
-      if (hasCompareConjunction && scored.length >= 2) {
+      // "Giá bao nhiêu và có kèm củ sạc?" asks two things about ONE named option.
+      const exact = scored.filter(({ score }) => score >= 1000);
+      if (exact.length === 1 && !/\b(?:so sanh|chenh|lech|khac gi|khac nhau)\b/.test(text)) {
+        matchedVariants.push(exact[0]!.v);
+        explicitVariantMatched = true;
+      } else if (hasCompareConjunction && scored.length >= 2) {
         const distinct = scored.filter((x) => x.score >= 40).slice(0, 3);
         for (const item of distinct) {
           matchedVariants.push(item.v);
@@ -387,6 +495,7 @@ export function resolveCatalogTargets(
     matchedProducts.length === 0 &&
     matchedVariants.length === 0 &&
     ordinalIndex === null &&
+    !isFilterSearch &&
     Boolean(pageContext?.product_id) &&
     /(?:mau nay|den nay|ban nay|sp nay|san pham nay|cai nay|gia bao nhieu|co kem|con hang|co remote|co dong ho|thong so|huong dan)/.test(
       text
@@ -647,8 +756,8 @@ export function detectIntents(rawText: string, hasCatalogTargets: boolean): Dete
     else if (refundMatch) add("policy", refundMatch, { topic: "refunds", policyChannelMentioned });
     else if (warrantyMatch) add("policy", warrantyMatch, { topic: "warranty", policyChannelMentioned });
     else if (shippingMatch) add("policy", shippingMatch, { topic: "shipping", policyChannelMentioned });
-    else if (paymentMatch) add("policy", paymentMatch, { topic: "payment", policyChannelMentioned });
     else if (inspectionMatch) add("policy", inspectionMatch, { topic: "inspection", policyChannelMentioned });
+    else if (paymentMatch) add("policy", paymentMatch, { topic: "payment", policyChannelMentioned });
     else if (confirmMatch) add("policy", confirmMatch, { topic: "confirmation", policyChannelMentioned });
     else if (cancelMatch) add("policy", cancelMatch, { topic: "cancellation", policyChannelMentioned });
   }
@@ -664,12 +773,15 @@ export function detectIntents(rawText: string, hasCatalogTargets: boolean): Dete
   const hasSearchConstraint =
     constraints.budget.budget_amount_vnd !== null ||
     constraints.budget.preferred_budget_vnd !== null ||
+    constraints.budget.clear_hard_budget ||
     constraints.required_features.length > 0 ||
     constraints.preferred_features.length > 0 ||
     constraints.excluded_features.length > 0 ||
     constraints.unrequired_features.length > 0 ||
     constraints.require_in_stock !== null ||
-    constraints.mount_type !== null;
+    constraints.mount_type !== null ||
+    constraints.clear_mount_type ||
+    constraints.contradictions.length > 0;
 
   const explicitRecommendMatch =
     /(?:tim den|mua den|can den|muon mua den|goi y den|tu van den|co den nao|tim mau|chon den|tang len|giam xuong|vay toi da|vay duoi|chuyen sang tim|tim giup|khong lay loai|khong lay mau|den hoc|den ngu)/.exec(

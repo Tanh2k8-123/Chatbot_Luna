@@ -8,30 +8,35 @@ import {
   type LlmUsageSummary
 } from "../ai/fptClient.js";
 import { computePayloadFingerprint, redactPii } from "../ai/privacy.js";
-import {
-  CatalogService,
-  describeStockStatus,
-  formatVnd,
-  getProductDetails,
-  searchProducts
-} from "./catalog.js";
+import { CatalogService, describeStockStatus, formatVnd } from "./catalog.js";
 import { ContactService, type ActiveContact } from "./contact.js";
-import { KnowledgeService } from "./knowledge.js";
+import {
+  auditSynthesisOutput,
+  EvidenceRegistry,
+  renderApprovedGeneralGuidance,
+  renderGroundedComparison,
+  renderGroundedRecommendation
+} from "./grounding.js";
+import { KnowledgeService, type SearchKnowledgeResult } from "./knowledge.js";
 import {
   detectIntents,
-  detectOrdinalReference,
   foldVi,
   parseConstraints,
   resolveCatalogTargets,
   type DetectedIntent
 } from "./nlu.js";
+import { resolveOrderedListReferences } from "./referenceResolver.js";
+import { decideTurnRoute } from "./router.js";
+import { runBoundedSingleAgent } from "./singleAgent.js";
+import { mergeConstraintsIntoState } from "./stateMerger.js";
+import { ALLOWED_KNOWLEDGE_TOPICS, ReadOnlyToolExecutor } from "./tools.js";
+import { TurnContext, type TurnMetrics } from "./turnContext.js";
 import type {
   ApiErrorBody,
   CatalogSnapshot,
   ChatRequestBody,
   ChatResponseBody,
   ChatStatus,
-  Citation,
   ConversationState,
   FollowUp,
   KnowledgeDocument,
@@ -42,7 +47,7 @@ import type {
   Variant
 } from "./types.js";
 
-export const PROMPT_VERSION = "luna-v3-mvp-1.0";
+export const PROMPT_VERSION = "luna-v3-m1-2.0";
 
 export interface EngineRuntimeOverrides {
   now?: Date;
@@ -50,6 +55,8 @@ export interface EngineRuntimeOverrides {
   knowledgeState?: "fresh" | "timeout_no_valid_cache";
   modelState?: "available" | "unavailable";
   forceLlmAnalyze?: boolean;
+  forceSingleAgent?: boolean;
+  clockMs?: () => number;
 }
 
 export interface ChatEngineResult {
@@ -60,6 +67,7 @@ export interface ChatEngineResult {
   attempts: LlmAttemptRecord[];
   usage: LlmUsageSummary;
   replayed?: boolean;
+  metrics?: TurnMetrics;
 }
 
 export function aggregateStatus(outcomes: TurnOutcome[]): ChatStatus {
@@ -81,7 +89,9 @@ function isDontKnowReply(rawText: string): boolean {
   return /(?:khong biet|ko biet|k biet|chua ro|khong ro|ban nao cung duoc|khong nho)/.test(t);
 }
 
-function isClarificationCategoryReply(rawText: string): "study_lamp" | "night_lamp" | "accessory" | null {
+function isClarificationCategoryReply(
+  rawText: string
+): "study_lamp" | "night_lamp" | "accessory" | null {
   const t = foldVi(rawText);
   if (/^(?:den hoc|hoc tap|lam viec|hoc tap, lam viec)$/.test(t)) return "study_lamp";
   if (/^(?:den ngu|ngu)$/.test(t)) return "night_lamp";
@@ -89,7 +99,7 @@ function isClarificationCategoryReply(rawText: string): "study_lamp" | "night_la
   return null;
 }
 
-function renderPolicyText(doc: KnowledgeDocument): string {
+export function renderPolicyText(doc: KnowledgeDocument): string {
   const parts: string[] = [];
   for (const clause of doc.clauses) {
     if (clause.text) {
@@ -102,12 +112,13 @@ function renderPolicyText(doc: KnowledgeDocument): string {
             ? ` miễn phí từ ${formatVnd(v.free_from_subtotal_vnd)}`
             : "";
         parts.push(
-          `Giao hàng toàn quốc, phí ${formatVnd(v.fee_vnd)}${freeFrom ? `,${freeFrom}` : ""}.`
+          `Phí giao hàng ${formatVnd(v.fee_vnd)}${freeFrom ? `,${freeFrom}` : ""}.`
         );
       } else if (clause.clause_id === "payment" && Array.isArray(v.methods)) {
-        parts.push(
-          `Hỗ trợ thanh toán COD hoặc chuyển khoản ngân hàng (${String(v.bank_details ?? "shop gửi thông tin khi xác nhận")}).`
+        const methods = v.methods.map((method) =>
+          method === "bank_transfer" ? "chuyển khoản ngân hàng" : String(method)
         );
+        if (methods.length) parts.push("Hỗ trợ thanh toán qua " + methods.join(" hoặc ") + ".");
       } else if (clause.clause_id === "inspection" && v.cod_check_before_payment === true) {
         parts.push("Với đơn COD, bạn được kiểm tra đèn trước khi thanh toán.");
       } else if (
@@ -119,6 +130,18 @@ function renderPolicyText(doc: KnowledgeDocument): string {
     }
   }
   return parts.join(" ").trim() || doc.content || doc.title;
+}
+
+function verifiedPageContext(
+  page: { product_id?: string | null; variant_id?: string | null },
+  snapshot: CatalogSnapshot
+) {
+  const product = snapshot.products.find((p) => p.active && p.product_id === page.product_id);
+  if (!product) return null;
+  const variant = snapshot.variants.find(
+    (v) => v.product_id === product.product_id && v.variant_id === page.variant_id
+  );
+  return { product_id: product.product_id, variant_id: variant?.variant_id ?? null };
 }
 
 function buildError(
@@ -137,6 +160,20 @@ function buildError(
   };
 }
 
+function isAllowedKnowledgeTopic(
+  topic: string
+): topic is (typeof ALLOWED_KNOWLEDGE_TOPICS)[number] {
+  return (ALLOWED_KNOWLEDGE_TOPICS as readonly string[]).includes(topic);
+}
+
+interface KnowledgeGapItem {
+  intent: string;
+  variant_id: string;
+  field: string;
+  reason: string;
+  source_version: string;
+}
+
 export class LunaChatEngine {
   constructor(
     private readonly config: AppConfig,
@@ -152,14 +189,10 @@ export class LunaChatEngine {
     requestId: string;
     body: ChatRequestBody;
     overrides?: EngineRuntimeOverrides;
+    requestStartedMs?: number;
   }): Promise<ChatEngineResult> {
-    const startMs = performance.now();
+    const startedAtMs = params.overrides?.clockMs?.() ?? params.requestStartedMs ?? performance.now();
     const now = params.overrides?.now ?? new Date();
-    const deadlineMs =
-      (this.config.turnDeadlineSeconds - this.config.turnFinalizeReserveSeconds) * 1000;
-    const remainingMs = () =>
-      Math.max(0, Math.floor(deadlineMs - (performance.now() - startMs)));
-
     const emptyUsage = (): LlmUsageSummary => ({
       model_calls: 0,
       input_tokens: 0,
@@ -184,8 +217,8 @@ export class LunaChatEngine {
       };
     }
 
-    const preservedIds = this.catalogService.getKnownProductIds();
-    const redaction = redactPii(params.body.message, preservedIds);
+    const initialPreservedIds = this.catalogService.getKnownProductIds();
+    const redaction = redactPii(params.body.message, initialPreservedIds);
     const fingerprint = computePayloadFingerprint(params.body, this.config.payloadHmacKey);
 
     // TX 1: Validate session, lock conversation, enforce idempotency & single-in-flight
@@ -310,55 +343,43 @@ export class LunaChatEngine {
       };
     }
 
-    // Now outside DB transaction: execute business logic + tools + optional bounded LLM calls
+    // Outside DB transaction: create single TurnContext + shared read-only ToolExecutor + EvidenceRegistry
     const { turnId, attemptId, conversation } = claim;
-    const state: ConversationState = structuredClone(conversation.state);
-    const attempts: LlmAttemptRecord[] = [];
-    const usage = emptyUsage();
-    let route = "direct";
-    let toolCallsUsed = 0;
+    const ctx = new TurnContext({
+      requestId: params.requestId,
+      conversationId: conversation.id,
+      turnId,
+      attemptId,
+      config: this.config,
+      catalogService: this.catalogService,
+      now,
+      catalogStateOverride: params.overrides?.catalogState,
+      knowledgeStateOverride: params.overrides?.knowledgeState,
+      modelStateOverride: params.overrides?.modelState,
+      startedAtMs,
+      clockMs: params.overrides?.clockMs
+    });
+    const toolExecutor = new ReadOnlyToolExecutor(this.knowledgeService);
+    const registry = new EvidenceRegistry();
 
+    const state: ConversationState = structuredClone(conversation.state);
     const activeContact: ActiveContact | null = this.contactService.getActiveContact(now);
-    const citations: Citation[] = [];
     const outcomes: TurnOutcome[] = [];
     const actions: TurnAction[] = [];
     const productCards: ProductCard[] = [];
     const knowledgeVersions = new Set<string>();
-    const knowledgeGaps: Array<{
-      intent: string;
-      variant_id: string;
-      field: string;
-      reason: string;
-      source_version: string;
-    }> = [];
+    const knowledgeGaps: KnowledgeGapItem[] = [];
     const answerParts: string[] = [];
     let followUp: FollowUp | null = null;
     let generalGuidanceLabel: string | null = null;
-    let nextEvidenceIdx = 1;
     let nextActionIdx = 1;
-
-    const addCitation = (c: Omit<Citation, "id">): string => {
-      const existing = citations.find(
-        (x) =>
-          x.kind === c.kind &&
-          x.version === c.version &&
-          x.variant_id === c.variant_id &&
-          x.field === c.field &&
-          x.document_id === c.document_id &&
-          x.clause_id === c.clause_id
-      );
-      if (existing) return existing.id;
-      const id = `e${nextEvidenceIdx++}`;
-      citations.push({ id, ...c });
-      return id;
-    };
 
     const addContactActionsOnce = (issueSummary: string, product?: Product, variant?: Variant) => {
       const summaryText = this.contactService.buildNeutralQuestionSummary({
         productName: product?.name ?? null,
         variantLabel: variant?.label ?? null,
         issueText: issueSummary,
-        preservedCatalogIds: preservedIds
+        preservedCatalogIds: ctx.preservedCatalogIds
       });
       const built = this.contactService.buildContactActions({
         activeContact,
@@ -382,63 +403,32 @@ export class LunaChatEngine {
       retryable: boolean,
       retryAfterSeconds?: number
     ): Promise<ChatEngineResult> => {
+      ctx.stopReason = `error:${code}`;
       await this.repo
         .failTurn({
           turnId,
           attemptId,
           httpStatus,
-          attempts,
-          usage: usage as unknown as Record<string, unknown>,
-          route,
+          attempts: ctx.attempts,
+          usage: ctx.usage as unknown as Record<string, unknown>,
+          route: ctx.route,
           now
         })
         .catch(() => undefined);
       return {
         httpStatus,
         body: buildError(params.requestId, code, message, retryable, retryAfterSeconds),
-        route,
-        modelCalls: usage.model_calls,
-        attempts,
-        usage
+        route: ctx.route,
+        modelCalls: ctx.usage.model_calls,
+        attempts: ctx.attempts,
+        usage: ctx.usage,
+        metrics: ctx.getMetrics()
       };
     };
 
-    // Helper: lazy catalog fetch (respects freshness.json & TOOL_TIMEOUT_MS, max 1 fetch per turn)
-    let cachedSnapResult:
-      | { ok: true; snapshot: CatalogSnapshot }
-      | { ok: false; code: "CATALOG_UNAVAILABLE" | "TURN_TIMEOUT" }
-      | null = null;
-
-    const loadCatalog = async (): Promise<
-      | { ok: true; snapshot: CatalogSnapshot }
-      | { ok: false; code: "CATALOG_UNAVAILABLE" | "TURN_TIMEOUT" }
-    > => {
-      if (cachedSnapResult) return cachedSnapResult;
-      if (params.overrides?.catalogState === "timeout_no_valid_cache") {
-        cachedSnapResult = { ok: false, code: "CATALOG_UNAVAILABLE" };
-        return cachedSnapResult;
-      }
-      if (toolCallsUsed >= this.config.maxToolCallsPerTurn) {
-        cachedSnapResult = { ok: false, code: "CATALOG_UNAVAILABLE" };
-        return cachedSnapResult;
-      }
-      toolCallsUsed++;
-      const res = await this.catalogService.getSnapshot({
-        timeoutMs: Math.min(this.config.toolTimeoutMs, Math.max(250, remainingMs())),
-        now,
-        requireFreshPrice: true
-      });
-      if (!res.ok) {
-        cachedSnapResult = { ok: false, code: "CATALOG_UNAVAILABLE" };
-        return cachedSnapResult;
-      }
-      for (const p of res.snapshot.products) preservedIds.add(p.product_id);
-      cachedSnapResult = { ok: true, snapshot: res.snapshot };
-      return cachedSnapResult;
-    };
-
-    // Handle explicit retry_of (for retrying a single failed/unavailable intent in a prior partial turn)
+    // Handle explicit retry_of (retrying a single failed/unavailable intent in a prior partial turn)
     if (params.body.retry_of) {
+      ctx.route = "retry_intent";
       const prevTurn = await this.repo.getTurnForConversation(
         conversation.id,
         params.body.retry_of.turn_id
@@ -463,13 +453,22 @@ export class LunaChatEngine {
         );
       }
       if (retryAction.retry_intent === "policy") {
-        const topic = String(retryAction.retry_payload?.topic ?? "returns");
+        const rawTopic = String(retryAction.retry_payload?.topic ?? "returns");
+        const topic = isAllowedKnowledgeTopic(rawTopic) ? rawTopic : "returns";
         const channel = String(retryAction.retry_payload?.channel ?? "web") as
           | "web"
           | "shopee"
           | "marketplace"
           | "unspecified";
-        if (params.overrides?.knowledgeState === "timeout_no_valid_cache") {
+        const toolRes = await toolExecutor.executeSearchKnowledge(
+          {
+            kind: "policy",
+            topic,
+            channel: channel === "unspecified" ? "web" : channel
+          },
+          ctx
+        );
+        if (!toolRes.ok) {
           return failAndReturn(
             503,
             "KNOWLEDGE_UNAVAILABLE",
@@ -477,19 +476,12 @@ export class LunaChatEngine {
             true
           );
         }
-        const kRes = this.knowledgeService.search({
-          kind: "policy",
-          topic,
-          channel: channel === "unspecified" ? "web" : channel,
-          now
-        });
         this.applyPolicyOutcome({
-          kRes,
+          kRes: toolRes.data,
           topic,
-          channel,
           outcomes,
           answerParts,
-          addCitation,
+          registry,
           knowledgeVersions,
           knowledgeGaps,
           addContactActionsOnce,
@@ -497,15 +489,12 @@ export class LunaChatEngine {
         });
       }
       return this.finalizeSuccess({
-        conversationId: conversation.id,
-        turnId,
-        attemptId,
+        ctx,
         expectedStateVersion: conversation.state_version,
         state,
-        requestId: params.requestId,
         answerParts,
         productCards,
-        citations,
+        registry,
         followUp,
         catalogVersion: null,
         contactVersion:
@@ -517,11 +506,7 @@ export class LunaChatEngine {
         actions,
         generalGuidanceLabel,
         knowledgeVersions: Array.from(knowledgeVersions),
-        attempts,
-        usage,
-        route: "retry_intent",
         knowledgeGaps,
-        now,
         redactedUserMessage: redaction.redacted
       });
     }
@@ -532,33 +517,25 @@ export class LunaChatEngine {
 
     // Priority 1: Safety hazard -> ALWAYS stop sales pitch immediately, 0 LLM calls!
     if (initialIntents.some((i) => i.kind === "safety_hazard")) {
-      const safetyDocs =
-        params.overrides?.knowledgeState === "timeout_no_valid_cache"
-          ? { status: "not_found" as const, documents: [] }
-          : this.knowledgeService.search({
-              kind: "safety_notice",
-              topic: "safety_notice",
-              channel: "web",
-              now
-            });
+      ctx.route = "direct_safety";
+      const safetyTool = await toolExecutor.executeSearchKnowledge(
+        { kind: "safety_notice", topic: "safety_notice", channel: "web" },
+        ctx
+      );
+      const safetyDocs: SearchKnowledgeResult = safetyTool.ok
+        ? safetyTool.data
+        : { status: "not_found", documents: [] };
 
       if (safetyDocs.status === "matched" && safetyDocs.documents[0]) {
         const doc = safetyDocs.documents[0];
         knowledgeVersions.add(doc.version);
-        const evId = addCitation({
-          kind: "safety_notice",
-          version: doc.version,
-          document_id: doc.document_id,
-          clause_id: doc.clauses[0]?.clause_id ?? doc.document_id,
-          title: doc.title,
-          source_url: doc.source_url
-        });
+        const clauseIds = registry.addKnowledgeClauses(doc);
         answerParts.push(renderPolicyText(doc));
         outcomes.push({
           intent: "safety_hazard",
           result: "answered",
           reason: "approved_safety_notice",
-          evidence_ids: [evId]
+          evidence_ids: clauseIds
         });
       } else {
         answerParts.push(
@@ -571,17 +548,16 @@ export class LunaChatEngine {
           evidence_ids: []
         });
       }
-      addContactActionsOnce("Sản phẩm có dấu hiệu mất an toàn điện/nóng bất thường, cần hỗ trợ kiểm tra sự cố.");
+      addContactActionsOnce(
+        "Sản phẩm có dấu hiệu mất an toàn điện/nóng bất thường, cần hỗ trợ kiểm tra sự cố."
+      );
       return this.finalizeSuccess({
-        conversationId: conversation.id,
-        turnId,
-        attemptId,
+        ctx,
         expectedStateVersion: conversation.state_version,
         state,
-        requestId: params.requestId,
         answerParts,
         productCards: [],
-        citations,
+        registry,
         followUp: null,
         catalogVersion: null,
         contactVersion: activeContact ? activeContact.version : null,
@@ -589,20 +565,14 @@ export class LunaChatEngine {
         actions,
         generalGuidanceLabel: null,
         knowledgeVersions: Array.from(knowledgeVersions),
-        attempts,
-        usage,
-        route: "direct_safety",
         knowledgeGaps: [],
-        now,
         redactedUserMessage: redaction.redacted
       });
     }
 
     // Priority 2: Pure explicit human contact request -> 0 LLM calls, works even if FPT/catalog down!
-    if (
-      initialIntents.length === 1 &&
-      initialIntents[0]?.kind === "human_contact"
-    ) {
+    if (initialIntents.length === 1 && initialIntents[0]?.kind === "human_contact") {
+      ctx.route = "direct_contact";
       if (activeContact) {
         answerParts.push(
           `Bạn có thể trao đổi trực tiếp với shop qua Zalo theo số ${activeContact.phone}. Nhớ bấm Gửi trong Zalo để shop nhận được tin nhắn nhé.`
@@ -627,15 +597,12 @@ export class LunaChatEngine {
         addContactActionsOnce("Mình cần trao đổi trực tiếp với shop về sản phẩm đèn Luna.");
       }
       return this.finalizeSuccess({
-        conversationId: conversation.id,
-        turnId,
-        attemptId,
+        ctx,
         expectedStateVersion: conversation.state_version,
         state,
-        requestId: params.requestId,
         answerParts,
         productCards: [],
-        citations,
+        registry,
         followUp: null,
         catalogVersion: null,
         contactVersion: activeContact ? activeContact.version : null,
@@ -643,17 +610,14 @@ export class LunaChatEngine {
         actions,
         generalGuidanceLabel: null,
         knowledgeVersions: [],
-        attempts,
-        usage,
-        route: "direct_contact",
         knowledgeGaps: [],
-        now,
         redactedUserMessage: redaction.redacted
       });
     }
 
     // Priority 3: Pure greeting or pure out-of-scope -> 0 LLM calls, 0 tool calls!
     if (initialIntents.length === 1 && initialIntents[0]?.kind === "greeting") {
+      ctx.route = "direct_greeting";
       answerParts.push(
         "Xin chào! Mình là Luna, trợ lý tư vấn đèn học, đèn ngủ và phụ kiện. Bạn đang tìm đèn học hay đèn ngủ, tầm ngân sách khoảng bao nhiêu?"
       );
@@ -668,15 +632,12 @@ export class LunaChatEngine {
         options: ["Đèn học dưới 150k", "Đèn học có remote", "Đèn ngủ"]
       };
       return this.finalizeSuccess({
-        conversationId: conversation.id,
-        turnId,
-        attemptId,
+        ctx,
         expectedStateVersion: conversation.state_version,
         state,
-        requestId: params.requestId,
         answerParts,
         productCards: [],
-        citations,
+        registry,
         followUp,
         catalogVersion: null,
         contactVersion: null,
@@ -684,16 +645,13 @@ export class LunaChatEngine {
         actions,
         generalGuidanceLabel: null,
         knowledgeVersions: [],
-        attempts,
-        usage,
-        route: "direct_greeting",
         knowledgeGaps: [],
-        now,
         redactedUserMessage: redaction.redacted
       });
     }
 
     if (initialIntents.length === 1 && initialIntents[0]?.kind === "out_of_scope") {
+      ctx.route = "direct_out_of_scope";
       answerParts.push(
         "Mình chỉ hỗ trợ tư vấn chọn đèn học, đèn ngủ, phụ kiện và thông tin mua hàng của Luna. Bạn muốn tìm mẫu đèn theo nhu cầu hay ngân sách nào không?"
       );
@@ -704,15 +662,12 @@ export class LunaChatEngine {
         evidence_ids: []
       });
       return this.finalizeSuccess({
-        conversationId: conversation.id,
-        turnId,
-        attemptId,
+        ctx,
         expectedStateVersion: conversation.state_version,
         state,
-        requestId: params.requestId,
         answerParts,
         productCards: [],
-        citations,
+        registry,
         followUp: null,
         catalogVersion: null,
         contactVersion: null,
@@ -720,17 +675,14 @@ export class LunaChatEngine {
         actions,
         generalGuidanceLabel: null,
         knowledgeVersions: [],
-        attempts,
-        usage,
-        route: "direct_out_of_scope",
         knowledgeGaps: [],
-        now,
         redactedUserMessage: redaction.redacted
       });
     }
 
     // Priority 4: Pure Zalo follow-up ("Shop nhận tin chưa?") -> 0 LLM calls!
     if (initialIntents.length === 1 && initialIntents[0]?.kind === "zalo_followup") {
+      ctx.route = "direct_zalo_followup";
       answerParts.push(
         "Mình chưa xem được tin nhắn Zalo. Bạn kiểm tra giúp mình trong cuộc trò chuyện với shop nhé."
       );
@@ -741,15 +693,12 @@ export class LunaChatEngine {
         evidence_ids: []
       });
       return this.finalizeSuccess({
-        conversationId: conversation.id,
-        turnId,
-        attemptId,
+        ctx,
         expectedStateVersion: conversation.state_version,
         state,
-        requestId: params.requestId,
         answerParts,
         productCards: [],
-        citations,
+        registry,
         followUp: null,
         catalogVersion: null,
         contactVersion: null,
@@ -757,17 +706,14 @@ export class LunaChatEngine {
         actions,
         generalGuidanceLabel: null,
         knowledgeVersions: [],
-        attempts,
-        usage,
-        route: "direct_zalo_followup",
         knowledgeGaps: [],
-        now,
         redactedUserMessage: redaction.redacted
       });
     }
 
     // Priority 5: Pure order check / modification (e.g. "Kiểm tra giúp mình đơn #123")
     if (initialIntents.length === 1 && initialIntents[0]?.kind === "order_issue") {
+      ctx.route = "direct_order_issue";
       const hasContact = Boolean(activeContact);
       if (hasContact) {
         answerParts.push(
@@ -792,15 +738,12 @@ export class LunaChatEngine {
       }
       addContactActionsOnce("Mình cần nhờ shop kiểm tra và hỗ trợ xử lý đơn hàng đã đặt.");
       return this.finalizeSuccess({
-        conversationId: conversation.id,
-        turnId,
-        attemptId,
+        ctx,
         expectedStateVersion: conversation.state_version,
         state,
-        requestId: params.requestId,
         answerParts,
         productCards: [],
-        citations,
+        registry,
         followUp: null,
         catalogVersion: null,
         contactVersion: activeContact ? activeContact.version : null,
@@ -808,17 +751,14 @@ export class LunaChatEngine {
         actions,
         generalGuidanceLabel: null,
         knowledgeVersions: [],
-        attempts,
-        usage,
-        route: "direct_order_issue",
         knowledgeGaps: [],
-        now,
         redactedUserMessage: redaction.redacted
       });
     }
 
     // Priority 6: Pure delivery ETA or pure health guarantee -> 0 catalog calls needed
     if (initialIntents.length === 1 && initialIntents[0]?.kind === "delivery_eta") {
+      ctx.route = "direct_eta";
       answerParts.push(
         "Mình chưa có dữ liệu lịch giao hàng trực tiếp theo khu vực nên chưa thể xác nhận thời điểm nhận hàng. Bạn không cần gửi địa chỉ chi tiết ở đây; có thể sao chép câu hỏi để hỏi trực tiếp shop nhé."
       );
@@ -835,17 +775,16 @@ export class LunaChatEngine {
         reason: "no_source",
         source_version: ""
       });
-      addContactActionsOnce("Nhờ shop kiểm tra giúp thời gian giao hàng dự kiến đến khu vực của mình.");
+      addContactActionsOnce(
+        "Nhờ shop kiểm tra giúp thời gian giao hàng dự kiến đến khu vực của mình."
+      );
       return this.finalizeSuccess({
-        conversationId: conversation.id,
-        turnId,
-        attemptId,
+        ctx,
         expectedStateVersion: conversation.state_version,
         state,
-        requestId: params.requestId,
         answerParts,
         productCards: [],
-        citations,
+        registry,
         followUp: null,
         catalogVersion: null,
         contactVersion: activeContact ? activeContact.version : null,
@@ -853,11 +792,7 @@ export class LunaChatEngine {
         actions,
         generalGuidanceLabel: null,
         knowledgeVersions: [],
-        attempts,
-        usage,
-        route: "direct_eta",
         knowledgeGaps,
-        now,
         redactedUserMessage: redaction.redacted
       });
     }
@@ -866,6 +801,7 @@ export class LunaChatEngine {
       initialIntents.length === 1 &&
       initialIntents[0]?.kind === "medical_or_safety_guarantee"
     ) {
+      ctx.route = "direct_sensitive";
       answerParts.push(
         "Mình chưa có căn cứ y tế hoặc chứng nhận đã xác minh để bảo đảm công dụng chống cận hay cam kết an toàn điện tuyệt đối. Bạn nên tham khảo thêm thông số kỹ thuật đã công bố và ý kiến chuyên môn phù hợp nhé."
       );
@@ -876,15 +812,12 @@ export class LunaChatEngine {
         evidence_ids: []
       });
       return this.finalizeSuccess({
-        conversationId: conversation.id,
-        turnId,
-        attemptId,
+        ctx,
         expectedStateVersion: conversation.state_version,
         state,
-        requestId: params.requestId,
         answerParts,
         productCards: [],
-        citations,
+        registry,
         followUp: null,
         catalogVersion: null,
         contactVersion: null,
@@ -892,11 +825,7 @@ export class LunaChatEngine {
         actions,
         generalGuidanceLabel: null,
         knowledgeVersions: [],
-        attempts,
-        usage,
-        route: "direct_sensitive",
         knowledgeGaps: [],
-        now,
         redactedUserMessage: redaction.redacted
       });
     }
@@ -906,6 +835,7 @@ export class LunaChatEngine {
       initialIntents.some((i) => i.kind === "complaint") &&
       !initialIntents.some((i) => i.kind === "recommend")
     ) {
+      ctx.route = "direct_complaint";
       if (activeContact) {
         answerParts.push(
           `Mình ghi nhận bạn phản ánh mở hộp chưa thấy đủ phụ kiện. Mình chưa có quyền đối chiếu đơn đã mua hay xác nhận việc gửi bù — bạn nhắn trực tiếp qua Zalo ${activeContact.phone} để shop kiểm tra phiên bản trên đơn và thông tin đóng gói giúp nhé.`
@@ -931,15 +861,12 @@ export class LunaChatEngine {
         "Khi mở hộp mình chưa thấy remote/phụ kiện như mong đợi. Nhờ shop kiểm tra giúp phiên bản mình mua có kèm không và hướng xử lý tiếp theo."
       );
       return this.finalizeSuccess({
-        conversationId: conversation.id,
-        turnId,
-        attemptId,
+        ctx,
         expectedStateVersion: conversation.state_version,
         state,
-        requestId: params.requestId,
         answerParts,
         productCards: [],
-        citations,
+        registry,
         followUp: null,
         catalogVersion: null,
         contactVersion: activeContact ? activeContact.version : null,
@@ -947,23 +874,19 @@ export class LunaChatEngine {
         actions,
         generalGuidanceLabel: null,
         knowledgeVersions: [],
-        attempts,
-        usage,
-        route: "direct_complaint",
         knowledgeGaps: [],
-        now,
         redactedUserMessage: redaction.redacted
       });
     }
 
-    // Load catalog now for catalog-aware target resolution & product intents
+    // Load single freshness-verified catalog snapshot shared across the entire turn
     const needsCatalogGuess =
       !initialIntents.every((i) => i.kind === "policy") || initialIntents.length === 0;
     let snapshot: CatalogSnapshot | null = null;
     let catalogFailedCode: "CATALOG_UNAVAILABLE" | "TURN_TIMEOUT" | null = null;
 
     if (needsCatalogGuess) {
-      const catRes = await loadCatalog();
+      const catRes = await ctx.loadCatalogSnapshot();
       if (catRes.ok) {
         snapshot = catRes.snapshot;
       } else {
@@ -971,46 +894,87 @@ export class LunaChatEngine {
       }
     }
 
-    // Resolve targets (including last_list_turn_id ordinal reference like "mẫu thứ hai"!)
+    // Step B: Resolve ordered list ordinal references strictly within this session FIRST (Case A)
     let targetProducts: Product[] = [];
     let targetVariants: Variant[] = [];
+    let resolvedOrderedItems: Array<{ product: Product; variant: Variant }> | null = null;
+    let explicitListRefInvalid: {
+      reason: string;
+      message: string;
+    } | null = null;
 
-    const ordinal = detectOrdinalReference(rawMsg);
-    if (ordinal !== null && snapshot) {
-      const listTurnId = params.body.last_list_turn_id ?? state.last_list_turn_id;
-      let orderedIds: string[] = [];
-      if (listTurnId) {
-        const listTurn = await this.repo.getTurnForConversation(conversation.id, listTurnId);
-        if (listTurn && Array.isArray(listTurn.recommended_variant_ids)) {
-          orderedIds = listTurn.recommended_variant_ids;
-        }
-      }
-      if (orderedIds.length === 0 && !params.body.last_list_turn_id) {
-        orderedIds = state.last_recommended_variant_ids;
-      }
-      const refVariantId = orderedIds[ordinal];
-      if (refVariantId) {
-        const details = getProductDetails(snapshot, { variant_ids: [refVariantId] });
-        if (details.items[0]) {
-          targetProducts = [details.items[0].product];
-          targetVariants = [details.items[0].variant];
-        }
-      }
-    }
+    if (snapshot) {
+      const refOutcome = await resolveOrderedListReferences({
+        rawText: rawMsg,
+        conversationId: conversation.id,
+        explicitLastListTurnId: params.body.last_list_turn_id,
+        state,
+        repo: this.repo,
+        toolExecutor,
+        ctx
+      });
 
-    if (targetVariants.length === 0 && snapshot) {
-      const resolved = resolveCatalogTargets(rawMsg, snapshot, params.body.page_context);
-      targetProducts = resolved.products;
-      targetVariants = resolved.variants;
+      if (refOutcome.kind === "invalid") {
+        // Explicit list reference was invalid/missing/duplicate/cross-session/vanished ->
+        // NEVER silently fall back to page_context, another list, or cheapest variant!
+        explicitListRefInvalid = {
+          reason: refOutcome.reason,
+          message: refOutcome.message
+        };
+      } else if (refOutcome.kind === "resolved") {
+        resolvedOrderedItems = refOutcome.items;
+        targetProducts = refOutcome.items.map((x) => x.product);
+        targetVariants = refOutcome.items.map((x) => x.variant);
+      } else {
+        // No ordinal list reference -> resolve explicit product/variant names or verified page_context
+        const resolved = resolveCatalogTargets(rawMsg, snapshot, params.body.page_context);
+        targetProducts = resolved.products;
+        targetVariants = resolved.variants;
+      }
     }
 
     // Re-run intent detection with catalog target awareness
     let intents: DetectedIntent[] = detectIntents(
       rawMsg,
-      targetProducts.length > 0 || targetVariants.length > 0
+      targetProducts.length > 0 || targetVariants.length > 0 || explicitListRefInvalid !== null
     );
+    // A mount/category alias alone (e.g. "Kẹp bàn") can match a product name.
+    if (!intents.length && initialIntents.some((intent) => intent.kind === "recommend")) {
+      intents = initialIntents;
+    }
 
-    // Handle pending_question reply (e.g., OD-06 "Loại có điều khiển ấy", OD-07 "Mình không biết bản nào")
+    // If customer explicitly used an invalid list ordinal reference -> clarify cleanly right away!
+    if (explicitListRefInvalid) {
+      ctx.route = "direct_invalid_reference";
+      const primaryIntent = intents[0]?.kind ?? "compare";
+      answerParts.push(explicitListRefInvalid.message);
+      outcomes.push({
+        intent: primaryIntent,
+        result: "clarify",
+        reason: explicitListRefInvalid.reason,
+        evidence_ids: []
+      });
+      return this.finalizeSuccess({
+        ctx,
+        expectedStateVersion: conversation.state_version,
+        state,
+        answerParts,
+        productCards: [],
+        registry,
+        followUp: null,
+        catalogVersion: snapshot?.catalog_version ?? null,
+        contactVersion: null,
+        outcomes,
+        actions,
+        generalGuidanceLabel: null,
+        knowledgeVersions: [],
+        knowledgeGaps: [],
+        redactedUserMessage: redaction.redacted
+      });
+    }
+
+    // Handle pending_question reply (e.g., OD-06 "Loại có điều khiển ấy", OD-07 "Mình không biết bản nào", or M2 mount_type)
+    let suppressedDontKnowField: string | null = null;
     if (state.pending_question && snapshot) {
       const pq = state.pending_question;
       const catReply = pq.field === "category" ? isClarificationCategoryReply(rawMsg) : null;
@@ -1018,18 +982,39 @@ export class LunaChatEngine {
         state.category = catReply;
         state.pending_question = null;
         intents = [{ kind: "recommend", position: 0 }];
+      } else if (pq.field === "mount_type") {
+        const parsedReply = parseConstraints(rawMsg);
+        if (parsedReply.mount_type) {
+          state.mount_type = parsedReply.mount_type;
+          state.pending_question = null;
+          intents = [{ kind: "recommend", position: 0 }];
+        } else if (isDontKnowReply(rawMsg)) {
+          // NEVER re-ask mount_type after customer says "không biết"! Proceed with general search.
+          suppressedDontKnowField = "mount_type";
+          state.pending_question = null;
+          intents = [{ kind: "recommend", position: 0 }];
+        } else if (intents.length > 0) {
+          state.pending_question = null;
+        }
       } else if (pq.field === "variant" && pq.product_id) {
-        const p = snapshot.products.find((x) => x.product_id === pq.product_id);
-        const pVariants = snapshot.variants.filter((v) => v.product_id === pq.product_id);
+        const detailsTool = await toolExecutor.executeGetProductDetails(
+          { product_ids: [pq.product_id] },
+          ctx,
+          { allowDuplicate: true }
+        );
+        const pItems = detailsTool.ok ? detailsTool.data.items : [];
+        const p = pItems[0]?.product;
+        const pVariants = pItems.map((x) => x.variant);
 
         if (isDontKnowReply(rawMsg)) {
           // NEVER re-ask same field! Answer per variant (OD-07)
+          ctx.route = "direct_pending_dont_know";
           state.pending_question = null;
           if (p && pq.intent === "accessories") {
             const accName = pq.topic ?? "củ sạc";
             const parts: string[] = [];
             for (const v of pVariants) {
-              const ev = this.evaluateAccessoryOnVariant(p, v, accName, snapshot, addCitation);
+              const ev = this.evaluateAccessoryOnVariant(p, v, accName, snapshot, registry);
               outcomes.push(ev.outcome);
               parts.push(ev.sentence);
               if (ev.gap) knowledgeGaps.push(ev.gap);
@@ -1039,15 +1024,12 @@ export class LunaChatEngine {
               addContactActionsOnce(`${p.name} có kèm ${accName} không?`, p);
             }
             return this.finalizeSuccess({
-              conversationId: conversation.id,
-              turnId,
-              attemptId,
+              ctx,
               expectedStateVersion: conversation.state_version,
               state,
-              requestId: params.requestId,
               answerParts,
               productCards: [],
-              citations,
+              registry,
               followUp: null,
               catalogVersion: snapshot.catalog_version,
               contactVersion:
@@ -1059,22 +1041,19 @@ export class LunaChatEngine {
               actions,
               generalGuidanceLabel: null,
               knowledgeVersions: [],
-              attempts,
-              usage,
-              route: "direct_pending_dont_know",
               knowledgeGaps,
-              now,
               redactedUserMessage: redaction.redacted
             });
           } else if (p && pq.intent === "price") {
             const parts: string[] = [];
             for (const v of pVariants) {
               if (v.price_vnd !== null) {
-                const evId = addCitation({
-                  kind: "catalog",
+                const evId = registry.addCatalogFact({
                   version: snapshot.catalog_version,
                   variant_id: v.variant_id,
-                  field: "price_vnd"
+                  product_id: p.product_id,
+                  field: "price_vnd",
+                  value: v.price_vnd
                 });
                 parts.push(`${v.label}: ${formatVnd(v.price_vnd)}`);
                 outcomes.push({
@@ -1088,15 +1067,12 @@ export class LunaChatEngine {
             }
             answerParts.push(`Giá các phiên bản của ${p.name}: ${parts.join("; ")}.`);
             return this.finalizeSuccess({
-              conversationId: conversation.id,
-              turnId,
-              attemptId,
+              ctx,
               expectedStateVersion: conversation.state_version,
               state,
-              requestId: params.requestId,
               answerParts,
               productCards: [],
-              citations,
+              registry,
               followUp: null,
               catalogVersion: snapshot.catalog_version,
               contactVersion: null,
@@ -1104,16 +1080,11 @@ export class LunaChatEngine {
               actions,
               generalGuidanceLabel: null,
               knowledgeVersions: [],
-              attempts,
-              usage,
-              route: "direct_pending_dont_know",
               knowledgeGaps: [],
-              now,
               redactedUserMessage: redaction.redacted
             });
           }
         } else {
-          // Try resolving customer's short answer against pending product's variants (OD-06)
           const subCatalog: CatalogSnapshot = {
             ...snapshot,
             products: p ? [p] : [],
@@ -1132,7 +1103,6 @@ export class LunaChatEngine {
               }
             ];
           } else if (intents.length > 0) {
-            // Customer switched topic -> drop stale pending question!
             state.pending_question = null;
           }
         }
@@ -1141,26 +1111,114 @@ export class LunaChatEngine {
       }
     }
 
-    // Decide whether LLM analysis is needed (0 calls for clear direct intents, 1 call for ambiguous/free-form when LLM enabled)
+    // ==================== PHASE 2–3: BOUNDED SINGLE AGENT M2 (behind SINGLE_AGENT_ENABLED=false) ====================
+    const parsedForRouting = parseConstraints(rawMsg);
+    const routeDecision = decideTurnRoute({
+      rawMessage: rawMsg,
+      intents,
+      constraints: parsedForRouting,
+      hasTargets: targetProducts.length > 0 || targetVariants.length > 0,
+      hasOrderedListRef: resolvedOrderedItems !== null,
+      state,
+      config: this.config,
+      canInvokeModel: ctx.canInvokeModel(400),
+      forceSingleAgent: params.overrides?.forceSingleAgent
+    });
+    ctx.routeReason = routeDecision.reason;
+
+    if (
+      routeDecision.route === "single_agent" &&
+      suppressedDontKnowField === null
+    ) {
+      const agentRegistry = new EvidenceRegistry();
+      const agentRes = await runBoundedSingleAgent({
+        rawMsg,
+        redactedMsg: redaction.redacted,
+        state,
+        parsedConstraints: parsedForRouting,
+        deterministicIntents: intents,
+        resolvedOrderedItems,
+        targetProducts,
+        targetVariants,
+        pageContext: params.body.page_context && snapshot
+          ? verifiedPageContext(params.body.page_context, snapshot)
+          : null,
+        activeContact,
+        ctx,
+        toolExecutor,
+        registry: agentRegistry,
+        llmClient: this.llmClient,
+        contactService: this.contactService,
+        renderPolicyText,
+        toProductCard: this.toProductCard.bind(this)
+      });
+
+      if (agentRes.kind === "handled") {
+        return this.finalizeSuccess({
+          ctx,
+          expectedStateVersion: conversation.state_version,
+          state: agentRes.state,
+          answerParts: agentRes.answerParts,
+          productCards: agentRes.productCards,
+          registry: agentRegistry,
+          followUp: agentRes.followUp,
+          catalogVersion: agentRes.catalogVersion,
+          contactVersion: agentRes.contactVersion,
+          outcomes: agentRes.outcomes,
+          actions: agentRes.actions,
+          generalGuidanceLabel: agentRes.generalGuidanceLabel,
+          knowledgeVersions: agentRes.knowledgeVersions,
+          knowledgeGaps: agentRes.knowledgeGaps,
+          redactedUserMessage: redaction.redacted
+        });
+      }
+
+      // Single Agent fell back cleanly to M1 in the SAME TurnContext (NO budget reset, NO recursive handleTurn!)
+      ctx.agentFallbackReason = agentRes.reason;
+      ctx.route = "single_agent_fallback_m1";
+      if (!snapshot && agentRes.snapshot) {
+        snapshot = agentRes.snapshot;
+      }
+
+      // If the query had ZERO deterministic intents and AI completely failed, return exact contract error!
+      if (intents.length === 0 && agentRes.modelErrorCode) {
+        const errStatus = agentRes.modelErrorCode === "TURN_TIMEOUT" ? 504 : 503;
+        const errCode =
+          agentRes.modelErrorCode === "TURN_TIMEOUT" ? "TURN_TIMEOUT" : "MODEL_UNAVAILABLE";
+        return failAndReturn(
+          errStatus,
+          errCode,
+          errCode === "TURN_TIMEOUT"
+            ? "Yêu cầu mất quá thời gian xử lý. Bạn vui lòng thử lại nhé."
+            : "Trợ lý AI tạm thời bận. Bạn có thể chọn nhanh nhu cầu hoặc liên hệ shop trực tiếp.",
+          agentRes.modelErrorCode !== "SCHEMA_INVALID" &&
+            agentRes.modelErrorCode !== "AUTH_OR_CONFIG_ERROR",
+          agentRes.retryAfterSeconds
+        );
+      }
+    }
+
+    // Decide whether M1 LLM analysis is needed (0 calls for clear direct intents; skip if Single Agent already tried)
     const shouldUseLlmAnalyze =
-      params.overrides?.modelState !== "unavailable" &&
-      this.config.llmEnabled &&
-      this.config.maxModelCallsPerTurn > 0 &&
+      ctx.agentFallbackReason === null &&
+      ctx.canInvokeModel(300) &&
       (params.overrides?.forceLlmAnalyze === true ||
         intents.length === 0 ||
         (intents.some((i) => i.kind === "compare") && this.config.llmSynthesisEnabled));
 
     let llmPlan: LlmAnalysisPlan | null = null;
     if (shouldUseLlmAnalyze) {
-      route = "llm_analyze";
+      ctx.route = "llm_analyze";
       const minimalState = {
         category: state.category,
         budget_amount_vnd: state.budget_amount_vnd,
         budget_operator: state.budget_operator,
+        preferred_budget_vnd: state.preferred_budget_vnd,
         required_features: state.required_features,
         preferred_features: state.preferred_features,
         excluded_features: state.excluded_features,
         require_in_stock: state.require_in_stock,
+        mount_type: state.mount_type,
         current_product_id: state.current_product_id,
         current_variant_id: state.current_variant_id
       };
@@ -1171,19 +1229,16 @@ export class LunaChatEngine {
             redactedMessage: redaction.redacted,
             minimalState,
             recentTurns: state.recent_turns,
-            remainingMs: remainingMs(),
+            remainingMs: ctx.remainingMs(),
             attemptNumber: attemptNo,
-            preservedCatalogIds: preservedIds
+            preservedCatalogIds: ctx.preservedCatalogIds
           }),
-        attempts,
-        usage,
-        remainingMs
+        ctx
       );
 
       if (callRes.ok) {
         llmPlan = callRes.data;
       } else if (intents.length === 0) {
-        // Free-form query required AI and AI failed -> controlled error (V3-12, V3-13)
         const errStatus = callRes.code === "TURN_TIMEOUT" ? 504 : 503;
         const errCode = callRes.code === "TURN_TIMEOUT" ? "TURN_TIMEOUT" : "MODEL_UNAVAILABLE";
         return failAndReturn(
@@ -1196,17 +1251,21 @@ export class LunaChatEngine {
           callRes.retryAfterSeconds
         );
       }
-      // If deterministic parser already understood clear intents, continue safely using verified code path!
     }
 
-    // Apply validated LLM plan changes safely (never overwriting explicit constraints with unverified values)
+    // Apply validated LLM plan intents ONLY when deterministic parser had no intents
     if (llmPlan && intents.length === 0) {
       for (const intentName of llmPlan.intents) {
         if (intentName === "recommend") intents.push({ kind: "recommend", position: intents.length });
         else if (intentName === "price") intents.push({ kind: "price", position: intents.length });
-        else if (intentName === "compare") intents.push({ kind: "compare", position: intents.length });
+        else if (intentName === "compare")
+          intents.push({ kind: "compare", position: intents.length });
         else if (intentName === "policy")
-          intents.push({ kind: "policy", topic: llmPlan.topic ?? "returns", position: intents.length });
+          intents.push({
+            kind: "policy",
+            topic: llmPlan.topic ?? "returns",
+            position: intents.length
+          });
         else if (intentName === "general_guidance")
           intents.push({ kind: "general_guidance", position: intents.length });
         else if (intentName === "out_of_scope")
@@ -1215,22 +1274,33 @@ export class LunaChatEngine {
           intents.push({ kind: "human_contact", position: intents.length });
       }
       if (snapshot && targetVariants.length === 0 && llmPlan.target_variant_ids.length > 0) {
-        const verified = getProductDetails(snapshot, { variant_ids: llmPlan.target_variant_ids });
-        targetVariants = verified.items.map((x) => x.variant);
-        targetProducts = verified.items.map((x) => x.product);
+        const verified = await toolExecutor.executeGetProductDetails(
+          { variant_ids: llmPlan.target_variant_ids },
+          ctx,
+          { allowDuplicate: true }
+        );
+        if (verified.ok) {
+          targetVariants = verified.data.items.map((x) => x.variant);
+          targetProducts = verified.data.items.map((x) => x.product);
+        }
       }
     }
 
-    // If still no intents detected, check if message is a short filter/budget follow-up or generic shopping intent
+    // Fallback intent check for short filter/budget follow-ups
     if (intents.length === 0) {
       const c = parseConstraints(rawMsg);
       if (
         c.category ||
         c.budget.budget_amount_vnd !== null ||
         c.budget.preferred_budget_vnd !== null ||
+        c.budget.clear_hard_budget ||
         c.required_features.length > 0 ||
         c.excluded_features.length > 0 ||
-        c.require_in_stock !== null
+        c.unrequired_features.length > 0 ||
+        c.require_in_stock !== null ||
+        c.mount_type !== null ||
+        c.clear_mount_type ||
+        c.contradictions.length > 0
       ) {
         intents.push({ kind: "recommend", position: 0 });
       } else if (/\b(?:mua|den|tu van|chon)\b/.test(foldVi(rawMsg))) {
@@ -1240,7 +1310,7 @@ export class LunaChatEngine {
       }
     }
 
-    // If catalog failed and ALL intents require catalog -> fail closed with 503 CATALOG_UNAVAILABLE (OD-20)
+    // Fail closed with 503 CATALOG_UNAVAILABLE / 504 TURN_TIMEOUT when ALL intents need catalog
     const catalogDependentKinds = new Set<DetectedIntent["kind"]>([
       "recommend",
       "price",
@@ -1252,17 +1322,18 @@ export class LunaChatEngine {
       "feature_check"
     ]);
     if (catalogFailedCode && intents.every((i) => catalogDependentKinds.has(i.kind))) {
+      const httpStatus = catalogFailedCode === "TURN_TIMEOUT" ? 504 : 503;
       return failAndReturn(
-        503,
-        "CATALOG_UNAVAILABLE",
-        "Mình tạm thời chưa kiểm tra được dữ liệu sản phẩm và giá hiện hành. Bạn vui lòng thử lại sau ít phút hoặc mở trực tiếp danh mục trên web.",
+        httpStatus,
+        catalogFailedCode,
+        catalogFailedCode === "TURN_TIMEOUT"
+          ? "Yêu cầu tra cứu vượt quá thời gian cho phép. Bạn vui lòng thử lại nhé."
+          : "Mình tạm thời chưa kiểm tra được dữ liệu sản phẩm và giá hiện hành. Bạn vui lòng thử lại sau ít phút hoặc mở trực tiếp danh mục trên web.",
         true
       );
     }
 
-    // Execute each intent in order
-    const recommendedVariantIds: string[] = [];
-    const synthesisEvidence: Array<{ evidence_id: string; summary: string }> = [];
+    // Execute each intent in customer order using shared tools + grounded renderer
 
     for (const intent of intents) {
       if (intent.kind === "shop_handling_status") {
@@ -1306,26 +1377,11 @@ export class LunaChatEngine {
 
       if (intent.kind === "general_guidance") {
         if (this.config.generalGuidanceEnabled) {
-          generalGuidanceLabel = "Gợi ý chung";
-          const foldedQ = foldVi(rawMsg);
-          const defaultTip = /(?:chat|vuong|nho|gon|ky tuc|ktx|hep|tiet kiem)/.test(foldedQ)
-            ? "Với góc học nhỏ gọn, bạn có thể ưu tiên kiểu đèn kẹp bàn hoặc gắn tường/nam châm để đỡ chiếm mặt bàn, và chỉnh hướng ánh sáng tập trung vào khu vực sách vở."
-            : /(?:mau|phoi|trang|den|tham my|decor)/.test(foldedQ)
-              ? "Bàn màu trắng thường dễ phối với đèn màu trắng để đồng bộ tối giản, hoặc màu đen/xám để tạo điểm nhấn tương phản nhẹ nhàng."
-              : "Bạn có thể chọn kiểu dáng gọn nhẹ phù hợp không gian bàn, ưu tiên ánh sáng dịu và đặt đèn lệch phía không thuận tay để hạn chế đổ bóng khi viết.";
-          const cleanedLlmTip = llmPlan?.general_tip?.trim();
-          const tip =
-            cleanedLlmTip && !/\d+\s*(?:k|đ|vnd|lumen|mah|cm)\b/i.test(cleanedLlmTip)
-              ? cleanedLlmTip.slice(0, 260)
-              : defaultTip;
-          answerParts.push(tip.startsWith("Gợi ý chung") ? tip : `Gợi ý chung — ${tip}`);
-          outcomes.push({
-            intent: "general_guidance",
-            result: "answered",
-            reason: "general_guidance",
-            evidence_ids: [],
-            label: "Gợi ý chung"
-          });
+          // ALWAYS render from shop-approved guidance templates (NEVER emit raw LLM general_tip prose!)
+          const rendered = renderApprovedGeneralGuidance(rawMsg, llmPlan?.guidance_code);
+          generalGuidanceLabel = rendered.label;
+          answerParts.push(rendered.text);
+          outcomes.push(rendered.outcome);
         } else {
           answerParts.push("Mình hiện chưa bật mục gợi ý thẩm mỹ chung.");
           outcomes.push({
@@ -1352,9 +1408,21 @@ export class LunaChatEngine {
       }
 
       if (intent.kind === "policy") {
-        const topic = intent.topic ?? "returns";
+        const rawTopic = intent.topic ?? "returns";
+        const topic = isAllowedKnowledgeTopic(rawTopic) ? rawTopic : "returns";
         const channel = intent.policyChannelMentioned ?? "web";
-        if (params.overrides?.knowledgeState === "timeout_no_valid_cache") {
+        const toolRes = await toolExecutor.executeSearchKnowledge(
+          {
+            kind: "policy",
+            topic,
+            channel,
+            product_id: targetProducts[0]?.product_id ?? state.current_product_id,
+            variant_id: targetVariants[0]?.variant_id ?? (targetProducts.length ? null : state.current_variant_id)
+          },
+          ctx,
+          { allowDuplicate: true }
+        );
+        if (!toolRes.ok) {
           const retryId = `a${nextActionIdx++}`;
           actions.push({
             id: retryId,
@@ -1386,21 +1454,12 @@ export class LunaChatEngine {
           });
           continue;
         }
-        const kRes = this.knowledgeService.search({
-          kind: "policy",
-          topic,
-          channel: "web",
-          product_id: targetProducts[0]?.product_id ?? state.current_product_id,
-          variant_id: targetVariants[0]?.variant_id ?? state.current_variant_id,
-          now
-        });
         this.applyPolicyOutcome({
-          kRes,
+          kRes: toolRes.data,
           topic,
-          channel: "web",
           outcomes,
           answerParts,
-          addCitation,
+          registry,
           knowledgeVersions,
           knowledgeGaps,
           addContactActionsOnce,
@@ -1410,16 +1469,26 @@ export class LunaChatEngine {
       }
 
       if (intent.kind === "usage_guide") {
-        if (params.overrides?.knowledgeState === "timeout_no_valid_cache") {
+        const pid = targetProducts[0]?.product_id ?? state.current_product_id;
+        const vid = targetVariants[0]?.variant_id ?? state.current_variant_id;
+        const toolRes = await toolExecutor.executeSearchKnowledge(
+          {
+            kind: "usage_guide",
+            topic: "usage_guide",
+            channel: "web",
+            product_id: pid,
+            variant_id: vid
+          },
+          ctx,
+          { allowDuplicate: true }
+        );
+        if (!toolRes.ok) {
           const retryId = `a${nextActionIdx++}`;
           actions.push({
             id: retryId,
             type: "retry",
             retry_intent: "usage_guide",
-            retry_payload: {
-              product_id: targetProducts[0]?.product_id ?? state.current_product_id,
-              variant_id: targetVariants[0]?.variant_id ?? state.current_variant_id
-            }
+            retry_payload: { product_id: pid, variant_id: vid }
           });
           answerParts.push("Mình tạm thời chưa tra cứu được tài liệu hướng dẫn sử dụng.");
           outcomes.push({
@@ -1431,33 +1500,17 @@ export class LunaChatEngine {
           });
           continue;
         }
-        const pid = targetProducts[0]?.product_id ?? state.current_product_id;
-        const vid = targetVariants[0]?.variant_id ?? state.current_variant_id;
-        const gRes = this.knowledgeService.search({
-          kind: "usage_guide",
-          topic: "usage_guide",
-          channel: "web",
-          product_id: pid,
-          variant_id: vid,
-          now
-        });
+        const gRes = toolRes.data;
         if (gRes.status === "matched" && gRes.documents[0]) {
           const doc = gRes.documents[0];
           knowledgeVersions.add(doc.version);
-          const evId = addCitation({
-            kind: "usage_guide",
-            version: doc.version,
-            document_id: doc.document_id,
-            clause_id: doc.clauses[0]?.clause_id ?? doc.document_id,
-            title: doc.title,
-            source_url: doc.source_url
-          });
+          const clauseIds = registry.addKnowledgeClauses(doc);
           answerParts.push(renderPolicyText(doc));
           outcomes.push({
             intent: "usage_guide",
             result: "answered",
             reason: "verified",
-            evidence_ids: [evId]
+            evidence_ids: clauseIds
           });
         } else {
           answerParts.push(
@@ -1502,30 +1555,47 @@ export class LunaChatEngine {
       }
 
       if (intent.kind === "price_diff") {
-        let pair = targetVariants.slice(0, 2);
-        if (pair.length < 2 && targetProducts.length === 1) {
-          const allV = snapshot.variants.filter(
-            (v) => v.product_id === targetProducts[0]!.product_id
+        let pair: Array<{ product: Product; variant: Variant }> = [];
+        if (resolvedOrderedItems) {
+          pair = resolvedOrderedItems.slice(0, 2);
+        } else if (targetVariants.length >= 2) {
+          pair = targetVariants.slice(0, 2).map((v) => ({
+            product: snapshot!.products.find((p) => p.product_id === v.product_id)!,
+            variant: v
+          }));
+        } else if (targetProducts.length === 1) {
+          const det = await toolExecutor.executeGetProductDetails(
+            { product_ids: [targetProducts[0]!.product_id] },
+            ctx,
+            { allowDuplicate: true }
           );
-          if (allV.length === 2) pair = allV;
+          if (det.ok && det.data.items.length === 2) {
+            pair = det.data.items;
+          }
         }
-        if (pair.length === 2 && pair[0]!.price_vnd !== null && pair[1]!.price_vnd !== null) {
-          const [v1, v2] = [pair[0]!, pair[1]!];
-          const diff = Math.abs(v1.price_vnd! - v2.price_vnd!);
-          const e1 = addCitation({
-            kind: "catalog",
+        if (
+          pair.length === 2 &&
+          pair[0]!.variant.price_vnd !== null &&
+          pair[1]!.variant.price_vnd !== null
+        ) {
+          const [item1, item2] = [pair[0]!, pair[1]!];
+          const diff = Math.abs(item1.variant.price_vnd! - item2.variant.price_vnd!);
+          const e1 = registry.addCatalogFact({
             version: snapshot.catalog_version,
-            variant_id: v1.variant_id,
-            field: "price_vnd"
+            variant_id: item1.variant.variant_id,
+            product_id: item1.product.product_id,
+            field: "price_vnd",
+            value: item1.variant.price_vnd
           });
-          const e2 = addCitation({
-            kind: "catalog",
+          const e2 = registry.addCatalogFact({
             version: snapshot.catalog_version,
-            variant_id: v2.variant_id,
-            field: "price_vnd"
+            variant_id: item2.variant.variant_id,
+            product_id: item2.product.product_id,
+            field: "price_vnd",
+            value: item2.variant.price_vnd
           });
           answerParts.push(
-            `${v1.label} giá ${formatVnd(v1.price_vnd!)} và ${v2.label} giá ${formatVnd(v2.price_vnd!)}, chênh lệch ${formatVnd(diff)}.`
+            `${item1.variant.label} giá ${formatVnd(item1.variant.price_vnd!)} và ${item2.variant.label} giá ${formatVnd(item2.variant.price_vnd!)}, chênh lệch ${formatVnd(diff)}.`
           );
           outcomes.push({
             intent: "price_diff",
@@ -1547,48 +1617,55 @@ export class LunaChatEngine {
 
       if (intent.kind === "compare") {
         let items: Array<{ product: Product; variant: Variant }> = [];
-        if (targetVariants.length >= 2) {
+
+        if (resolvedOrderedItems) {
+          // Strict separation: comparing listed items NEVER expands a single product's variants!
+          if (resolvedOrderedItems.length >= 2) {
+            items = resolvedOrderedItems.slice(0, 3);
+          }
+        } else if (targetVariants.length >= 2) {
           items = targetVariants.slice(0, 3).map((v) => ({
             product: snapshot!.products.find((p) => p.product_id === v.product_id)!,
             variant: v
           }));
         } else if (targetProducts.length === 1) {
-          const p = targetProducts[0]!;
-          items = snapshot.variants
-            .filter((v) => v.product_id === p.product_id)
-            .slice(0, 3)
-            .map((v) => ({ product: p, variant: v }));
+          // Single-product multi-variant comparison ("So sánh các phiên bản đèn học để bàn tích điện")
+          const det = await toolExecutor.executeGetProductDetails(
+            { product_ids: [targetProducts[0]!.product_id] },
+            ctx,
+            { allowDuplicate: true }
+          );
+          if (det.ok) {
+            items = det.data.items.slice(0, 3);
+          }
         } else if (targetProducts.length >= 2) {
-          items = targetProducts.slice(0, 2).map((p) => {
-            const v = snapshot!.variants.find((x) => x.product_id === p.product_id)!;
-            return { product: p, variant: v };
-          });
+          const det = await toolExecutor.executeGetProductDetails(
+            { product_ids: targetProducts.slice(0, 2).map((p) => p.product_id) },
+            ctx,
+            { allowDuplicate: true }
+          );
+          if (det.ok) {
+            const seenP = new Set<string>();
+            for (const it of det.data.items) {
+              if (!seenP.has(it.product.product_id)) {
+                seenP.add(it.product.product_id);
+                items.push(it);
+                if (items.length >= 2) break;
+              }
+            }
+          }
         }
+
         if (items.length >= 2) {
-          const evIds: string[] = [];
-          const lines: string[] = [];
-          for (const { product, variant } of items) {
-            const ePrice = addCitation({
-              kind: "catalog",
-              version: snapshot.catalog_version,
-              variant_id: variant.variant_id,
-              field: "price_vnd"
-            });
-            evIds.push(ePrice);
-            const remoteText =
-              variant.verified_features.remote === true
-                ? "có remote"
-                : variant.verified_features.remote === false
-                  ? "không có remote"
-                  : "chưa rõ remote";
-            const accText = variant.accessories_complete
-              ? `phụ kiện gồm ${(variant.included_accessories ?? []).join(", ") || "không có"} (đầy đủ)`
-              : variant.included_accessories?.length
-                ? `đã ghi nhận ${variant.included_accessories.join(", ")}, chưa xác nhận đầy đủ các phụ kiện khác (như củ sạc)`
-                : "chưa xác nhận danh sách phụ kiện";
-            const line = `${variant.label} (${product.name}): giá ${variant.price_vnd !== null ? formatVnd(variant.price_vnd) : "chưa xác nhận"}, ${remoteText}, ${accText}.`;
-            lines.push(line);
-            synthesisEvidence.push({ evidence_id: ePrice, summary: line });
+          const compared = renderGroundedComparison({
+            items,
+            rawQuestion: rawMsg,
+            snapshot,
+            registry
+          });
+
+          for (let i = 0; i < items.length; i++) {
+            const { product, variant } = items[i]!;
             const cardActionId = `a${nextActionIdx++}`;
             actions.push({
               id: cardActionId,
@@ -1596,51 +1673,55 @@ export class LunaChatEngine {
               product_id: product.product_id,
               variant_id: variant.variant_id
             });
-            productCards.push(this.toProductCard(product, variant, cardActionId, line, snapshot));
-            recommendedVariantIds.push(variant.variant_id);
+            productCards.push(
+              this.toProductCard(
+                product,
+                variant,
+                cardActionId,
+                compared.perItemLines[i] ?? "",
+                snapshot
+              )
+            );
           }
 
-          // Optional 2nd call synthesis ONLY when enabled, budget & deadline remain (V3-14!)
-          let finalCompareText = lines.join(" ");
-          if (
-            this.config.llmEnabled &&
-            this.config.llmSynthesisEnabled &&
-            usage.model_calls < this.config.maxModelCallsPerTurn &&
-            remainingMs() > 600 &&
-            params.overrides?.modelState !== "unavailable"
-          ) {
+          // Optional synthesis call when explicitly enabled & budget remains (V3-14):
+          // Output is strictly audited by auditSynthesisOutput; free-form sales prose is NEVER emitted verbatim!
+          if (this.config.llmSynthesisEnabled && ctx.canInvokeModel(600)) {
             const synRes = await this.llmClient.synthesize({
               redactedMessage: redaction.redacted,
-              verifiedEvidence: synthesisEvidence,
-              remainingMs: remainingMs(),
-              attemptNumber: usage.model_calls + 1,
-              preservedCatalogIds: preservedIds
+              verifiedEvidence: compared.synthesisEvidence,
+              remainingMs: ctx.remainingMs(),
+              attemptNumber: ctx.usage.model_calls + 1,
+              preservedCatalogIds: ctx.preservedCatalogIds
             });
-            attempts.push(synRes.attempt);
-            if (synRes.attempt.status !== "quota_denied" && synRes.attempt.status !== "circuit_open") {
-              usage.model_calls += 1;
+            ctx.attempts.push(synRes.attempt);
+            if (
+              synRes.attempt.status !== "quota_denied" &&
+              synRes.attempt.status !== "circuit_open"
+            ) {
+              ctx.usage.model_calls += 1;
             }
             if (synRes.ok) {
               if (synRes.usage.input_tokens !== null && synRes.usage.output_tokens !== null) {
-                usage.input_tokens += synRes.usage.input_tokens;
-                usage.output_tokens += synRes.usage.output_tokens;
-                usage.cost_usd += synRes.usage.cost_usd ?? 0;
+                ctx.usage.input_tokens += synRes.usage.input_tokens;
+                ctx.usage.output_tokens += synRes.usage.output_tokens;
+                ctx.usage.cost_usd += synRes.usage.cost_usd ?? 0;
               } else {
-                usage.unreconciled = true;
+                ctx.usage.unreconciled = true;
               }
-              // Keep deterministic verified facts alongside concise synthesis
-              finalCompareText = `${synRes.data.summary} Chi tiết đã xác minh: ${lines.join(" ")}`;
-              route = "llm_analyze_and_synthesize";
+              const audit = auditSynthesisOutput(synRes.data, registry);
+              ctx.synthesisRejectedReason = audit.reason;
+            } else {
+              ctx.synthesisRejectedReason = `synthesis_call_failed:${synRes.code}`;
             }
-            // On synthesis error/timeout, gracefully fall back to deterministic verified lines (V3-14)!
           }
 
-          answerParts.push(finalCompareText);
+          answerParts.push(compared.text);
           outcomes.push({
             intent: "compare",
             result: "answered",
             reason: "verified",
-            evidence_ids: evIds
+            evidence_ids: compared.evidenceIds
           });
         } else {
           answerParts.push("Bạn muốn so sánh những mẫu hoặc phiên bản đèn nào?");
@@ -1709,11 +1790,12 @@ export class LunaChatEngine {
               source_version: snapshot.catalog_version
             });
           } else {
-            const evId = addCitation({
-              kind: "catalog",
+            const evId = registry.addCatalogFact({
               version: snapshot.catalog_version,
               variant_id: variant.variant_id,
-              field: "price_vnd"
+              product_id: product.product_id,
+              field: "price_vnd",
+              value: variant.price_vnd
             });
             answerParts.push(
               `${variant.label} (${product.name}) hiện có giá ${formatVnd(variant.price_vnd)}.`
@@ -1734,7 +1816,6 @@ export class LunaChatEngine {
                 snapshot
               )
             );
-            recommendedVariantIds.push(variant.variant_id);
             outcomes.push({
               intent: "price",
               result: "answered",
@@ -1749,6 +1830,18 @@ export class LunaChatEngine {
 
       if (intent.kind === "accessories") {
         const accName = intent.accessoryName ?? "củ sạc";
+        if (resolvedOrderedItems && resolvedOrderedItems.length >= 2) {
+          for (const { product, variant } of resolvedOrderedItems) {
+            const ev = this.evaluateAccessoryOnVariant(product, variant, accName, snapshot, registry);
+            answerParts.push(ev.sentence);
+            outcomes.push(ev.outcome);
+            if (ev.gap) knowledgeGaps.push(ev.gap);
+          }
+          if (outcomes.some((o) => o.intent === "accessories" && o.result === "unknown")) {
+            addContactActionsOnce(rawMsg);
+          }
+          continue;
+        }
         const target = this.resolveSingleVariantOrClarify(
           targetProducts,
           targetVariants,
@@ -1756,9 +1849,8 @@ export class LunaChatEngine {
           state
         );
         if (target.kind === "clarify") {
-          // Check if all variants share the same verified answer first (v3 §8.6!)
           const perVariant = target.variants.map((v) =>
-            this.evaluateAccessoryOnVariant(target.product, v, accName, snapshot!, addCitation)
+            this.evaluateAccessoryOnVariant(target.product, v, accName, snapshot!, registry)
           );
           const allAnsweredSame =
             perVariant.every((x) => x.outcome.result === "answered") &&
@@ -1801,13 +1893,7 @@ export class LunaChatEngine {
           const { product, variant } = target;
           state.current_product_id = product.product_id;
           state.current_variant_id = variant.variant_id;
-          const ev = this.evaluateAccessoryOnVariant(
-            product,
-            variant,
-            accName,
-            snapshot,
-            addCitation
-          );
+          const ev = this.evaluateAccessoryOnVariant(product, variant, accName, snapshot, registry);
           answerParts.push(ev.sentence);
           outcomes.push(ev.outcome);
           if (ev.gap) knowledgeGaps.push(ev.gap);
@@ -1867,11 +1953,12 @@ export class LunaChatEngine {
                   ? "hẹn giờ"
                   : featureKey;
           if (val === true || val === false) {
-            const evId = addCitation({
-              kind: "catalog",
+            const evId = registry.addCatalogFact({
               version: snapshot.catalog_version,
               variant_id: variant.variant_id,
-              field: `verified_features.${featureKey}`
+              product_id: product.product_id,
+              field: `verified_features.${featureKey}`,
+              value: val
             });
             answerParts.push(
               val
@@ -1922,11 +2009,12 @@ export class LunaChatEngine {
         const product = target.kind === "resolved" ? target.product : targetProducts[0];
 
         if (specField === "length_cm" && variant?.dimensions.length_cm) {
-          const evId = addCitation({
-            kind: "catalog",
+          const evId = registry.addCatalogFact({
             version: snapshot.catalog_version,
             variant_id: variant.variant_id,
-            field: "dimensions.length_cm"
+            product_id: product?.product_id,
+            field: "dimensions.length_cm",
+            value: variant.dimensions.length_cm
           });
           answerParts.push(
             `Theo nhãn phiên bản ${variant.label}, chiều dài ghi nhận là ${variant.dimensions.length_cm}cm.`
@@ -1939,11 +2027,12 @@ export class LunaChatEngine {
             variant_id: variant.variant_id
           });
         } else if (specField === "battery_mah" && variant?.verified_features.battery_mah) {
-          const evId = addCitation({
-            kind: "catalog",
+          const evId = registry.addCatalogFact({
             version: snapshot.catalog_version,
             variant_id: variant.variant_id,
-            field: "verified_features.battery_mah"
+            product_id: product?.product_id,
+            field: "verified_features.battery_mah",
+            value: variant.verified_features.battery_mah
           });
           answerParts.push(
             `Phiên bản ${variant.label} ghi nhận dung lượng pin ${variant.verified_features.battery_mah}mAh.`
@@ -1987,7 +2076,11 @@ export class LunaChatEngine {
             reason: "missing_field",
             source_version: snapshot.catalog_version
           });
-          addContactActionsOnce(`Thông số ${specLabel} của ${targetName} là bao nhiêu?`, product, variant);
+          addContactActionsOnce(
+            `Thông số ${specLabel} của ${targetName} là bao nhiêu?`,
+            product,
+            variant
+          );
         }
         continue;
       }
@@ -2050,11 +2143,12 @@ export class LunaChatEngine {
             });
             addContactActionsOnce(`${variant.label} hiện còn hàng không?`, product, variant);
           } else {
-            const evId = addCitation({
-              kind: "catalog",
+            const evId = registry.addCatalogFact({
               version: snapshot.catalog_version,
               variant_id: variant.variant_id,
-              field: "stock_status"
+              product_id: product.product_id,
+              field: "stock_status",
+              value: variant.stock_status
             });
             answerParts.push(
               `${variant.label} hiện đang ${describeStockStatus(variant.stock_status)}.`
@@ -2073,9 +2167,28 @@ export class LunaChatEngine {
 
       if (intent.kind === "recommend") {
         const parsed = parseConstraints(rawMsg);
-        this.mergeConstraintsIntoState(state, parsed, llmPlan);
+        const candidateState = structuredClone(state);
+        const mergeRes = mergeConstraintsIntoState(candidateState, parsed, llmPlan);
 
-        // If user only said "Mình muốn mua đèn." with zero category & zero constraints -> clarify once!
+        if (mergeRes.contradictions.length > 0) {
+          const first = mergeRes.contradictions[0]!;
+          answerParts.push(first.message);
+          followUp = {
+            question: first.message,
+            options: first.options
+          };
+          outcomes.push({
+            intent: "recommend",
+            result: "clarify",
+            reason: first.kind,
+            evidence_ids: []
+          });
+          continue;
+        }
+
+        // Apply merged non-contradictory state
+        Object.assign(state, candidateState);
+
         const hasAnyFilter =
           state.category !== null ||
           state.budget_amount_vnd !== null ||
@@ -2109,33 +2222,57 @@ export class LunaChatEngine {
           continue;
         }
 
-        // Default to study_lamp only if user explicitly searched "đèn" with lamp features & not night_lamp/accessory
-        const searchCategory = state.category ?? (parsed.category ?? undefined);
-        const searchRes = searchProducts(snapshot, {
-          category: searchCategory,
-          budget_amount_vnd: state.budget_amount_vnd,
-          budget_min_vnd: state.budget_min_vnd,
-          budget_operator: state.budget_operator,
-          preferred_budget_vnd: state.preferred_budget_vnd,
-          required_features: state.required_features,
-          preferred_features: state.preferred_features,
-          excluded_features: state.excluded_features,
-          require_in_stock: state.require_in_stock,
-          mount_type: state.mount_type,
-          limit: 3
-        });
+        const searchCategory = state.category ?? (parsed.category ?? null);
+        const searchToolRes = await toolExecutor.executeSearchProducts(
+          {
+            category: searchCategory,
+            budget_amount_vnd: state.budget_amount_vnd,
+            budget_min_vnd: state.budget_min_vnd,
+            budget_operator: state.budget_operator,
+            preferred_budget_vnd: state.preferred_budget_vnd,
+            required_features: state.required_features,
+            preferred_features: state.preferred_features,
+            excluded_features: state.excluded_features,
+            require_in_stock: state.require_in_stock,
+            mount_type: state.mount_type,
+            limit: 3
+          },
+          ctx,
+          { allowDuplicate: true }
+        );
+
+        if (!searchToolRes.ok) {
+          const retryId = `a${nextActionIdx++}`;
+          actions.push({
+            id: retryId,
+            type: "retry",
+            retry_intent: "recommend"
+          });
+          answerParts.push("Mình tạm thời chưa tra cứu được danh sách sản phẩm.");
+          outcomes.push({
+            intent: "recommend",
+            result: "unavailable",
+            reason: "dependency_error",
+            evidence_ids: [],
+            retry_action_id: retryId
+          });
+          continue;
+        }
+
+        const searchRes = searchToolRes.data;
 
         if (searchRes.status === "matched") {
-          const evIds: string[] = [];
-          const summaryList: string[] = [];
+          const renderedRec = renderGroundedRecommendation({
+            matches: searchRes.matches,
+            snapshot,
+            registry,
+            preferredBudgetVnd: state.preferred_budget_vnd,
+            hasHardBudget: state.budget_amount_vnd !== null && state.budget_operator !== null,
+            requiredFeatures: state.required_features,
+            rawQuestion: rawMsg
+          });
+
           for (const cand of searchRes.matches) {
-            const evId = addCitation({
-              kind: "catalog",
-              version: snapshot.catalog_version,
-              variant_id: cand.variant.variant_id,
-              field: "price_vnd"
-            });
-            evIds.push(evId);
             const cardActionId = `a${nextActionIdx++}`;
             actions.push({
               id: cardActionId,
@@ -2153,30 +2290,14 @@ export class LunaChatEngine {
                 cand.matchedFeatures
               )
             );
-            recommendedVariantIds.push(cand.variant.variant_id);
-            summaryList.push(
-              `${cand.product.name} — ${cand.variant.label} (${cand.variant.price_vnd !== null ? formatVnd(cand.variant.price_vnd) : "chưa rõ giá"})`
-            );
           }
 
-          const hasUnknownStock = searchRes.matches.some(
-            (m) => m.variant.stock_status === "unknown"
-          );
-          const stockNote = hasUnknownStock
-            ? " Lưu ý: trạng thái tồn kho hiện chưa có nguồn trực tiếp nên cần kiểm tra lại với shop."
-            : "";
-          const approxNote =
-            state.preferred_budget_vnd && !state.budget_amount_vnd
-              ? ` (xếp ưu tiên gần mức khoảng ${formatVnd(state.preferred_budget_vnd)})`
-              : "";
-          answerParts.push(
-            `Mình tìm thấy ${searchRes.matches.length} lựa chọn phù hợp${approxNote}: ${summaryList.join("; ")}.${stockNote}`
-          );
+          answerParts.push(renderedRec.text);
           outcomes.push({
             intent: "recommend",
             result: "answered",
             reason: "verified",
-            evidence_ids: evIds
+            evidence_ids: renderedRec.evidenceIds
           });
         } else if (searchRes.status === "unknown_only") {
           const missingFields = Array.from(
@@ -2214,7 +2335,6 @@ export class LunaChatEngine {
           }
           addContactActionsOnce(rawMsg);
         } else {
-          // Strict no_match: all scanned variants eliminated by verified constraints (OD-08!)
           const relaxSuggestion =
             state.budget_amount_vnd !== null
               ? "Bạn có muốn mình nới ngân sách cao hơn một chút hoặc xem các mẫu không bắt buộc đầy đủ tính năng này không?"
@@ -2236,23 +2356,13 @@ export class LunaChatEngine {
       }
     }
 
-    // Update recommendation list state if we showed cards
-    if (recommendedVariantIds.length > 0 && snapshot) {
-      state.last_recommended_variant_ids = recommendedVariantIds;
-      state.last_catalog_version = snapshot.catalog_version;
-      state.last_list_turn_id = turnId;
-    }
-
     return this.finalizeSuccess({
-      conversationId: conversation.id,
-      turnId,
-      attemptId,
+      ctx,
       expectedStateVersion: conversation.state_version,
       state,
-      requestId: params.requestId,
       answerParts,
       productCards,
-      citations,
+      registry,
       followUp,
       catalogVersion: snapshot?.catalog_version ?? null,
       contactVersion:
@@ -2263,47 +2373,40 @@ export class LunaChatEngine {
       actions,
       generalGuidanceLabel,
       knowledgeVersions: Array.from(knowledgeVersions),
-      attempts,
-      usage,
-      route,
       knowledgeGaps,
-      now,
-      redactedUserMessage: redaction.redacted,
-      recommendedVariantIds
+      redactedUserMessage: redaction.redacted
     });
   }
 
   private async invokeLlmWithBoundedRetry(
     fn: (attemptNo: number) => ReturnType<FptDeepSeekClient["analyze"]>,
-    attempts: LlmAttemptRecord[],
-    usage: LlmUsageSummary,
-    remainingMs: () => number
+    ctx: TurnContext
   ): Promise<Awaited<ReturnType<FptDeepSeekClient["analyze"]>>> {
     let lastRes!: Awaited<ReturnType<FptDeepSeekClient["analyze"]>>;
     const maxAttempts = Math.min(2, this.config.maxModelCallsPerTurn);
 
     for (let i = 1; i <= maxAttempts; i++) {
-      if (usage.model_calls >= this.config.maxModelCallsPerTurn) break;
+      if (ctx.usage.model_calls >= this.config.maxModelCallsPerTurn) break;
+      if (i > 1) ctx.modelRetriesUsed += 1;
       lastRes = await fn(i);
-      attempts.push(lastRes.attempt);
+      ctx.attempts.push(lastRes.attempt);
 
       if (lastRes.attempt.status !== "quota_denied" && lastRes.attempt.status !== "circuit_open") {
-        usage.model_calls += 1;
+        ctx.usage.model_calls += 1;
       }
 
       if (lastRes.ok) {
         if (lastRes.usage.input_tokens !== null && lastRes.usage.output_tokens !== null) {
-          usage.input_tokens += lastRes.usage.input_tokens;
-          usage.output_tokens += lastRes.usage.output_tokens;
-          usage.cost_usd += lastRes.usage.cost_usd ?? 0;
+          ctx.usage.input_tokens += lastRes.usage.input_tokens;
+          ctx.usage.output_tokens += lastRes.usage.output_tokens;
+          ctx.usage.cost_usd += lastRes.usage.cost_usd ?? 0;
         } else {
-          usage.unreconciled = true;
+          ctx.usage.unreconciled = true;
         }
         return lastRes;
       }
 
-      // Retry AT MOST ONCE only for transient 5xx/timeout if time & call budget remain (V3-16)
-      if (!lastRes.retryable || i >= maxAttempts || remainingMs() < 600) {
+      if (!lastRes.retryable || i >= maxAttempts || ctx.remainingMs() < 600) {
         return lastRes;
       }
     }
@@ -2335,6 +2438,7 @@ export class LunaChatEngine {
         return { kind: "clarify", product: p, variants: pVars };
       }
     }
+    if (targetProducts.length || targetVariants.length) return { kind: "none" };
     if (state.current_variant_id) {
       const v = snapshot.variants.find((x) => x.variant_id === state.current_variant_id);
       const p = v ? snapshot.products.find((x) => x.product_id === v.product_id) : undefined;
@@ -2348,18 +2452,12 @@ export class LunaChatEngine {
     variant: Variant,
     accessoryName: string,
     snapshot: CatalogSnapshot,
-    addCitation: (c: Omit<Citation, "id">) => string
+    registry: EvidenceRegistry
   ): {
     outcome: TurnOutcome;
     sentence: string;
     includedState: "yes" | "no" | "unknown";
-    gap?: {
-      intent: string;
-      variant_id: string;
-      field: string;
-      reason: string;
-      source_version: string;
-    };
+    gap?: KnowledgeGapItem;
   } {
     const accFold = foldVi(accessoryName);
     const list = variant.included_accessories;
@@ -2371,11 +2469,12 @@ export class LunaChatEngine {
       });
 
     if (hasMatch) {
-      const evId = addCitation({
-        kind: "catalog",
+      const evId = registry.addCatalogFact({
         version: snapshot.catalog_version,
         variant_id: variant.variant_id,
-        field: "included_accessories"
+        product_id: product.product_id,
+        field: "included_accessories",
+        value: list
       });
       return {
         includedState: "yes",
@@ -2391,11 +2490,12 @@ export class LunaChatEngine {
     }
 
     if (variant.accessories_complete) {
-      const evId = addCitation({
-        kind: "catalog",
+      const evId = registry.addCatalogFact({
         version: snapshot.catalog_version,
         variant_id: variant.variant_id,
-        field: "included_accessories"
+        product_id: product.product_id,
+        field: "included_accessories",
+        value: list
       });
       const includedNote =
         list && list.length > 0 ? ` (bộ đầy đủ chỉ gồm: ${list.join(", ")})` : "";
@@ -2417,11 +2517,12 @@ export class LunaChatEngine {
     const evIds =
       list && list.length > 0
         ? [
-            addCitation({
-              kind: "catalog",
+            registry.addCatalogFact({
               version: snapshot.catalog_version,
               variant_id: variant.variant_id,
-              field: "included_accessories"
+              product_id: product.product_id,
+              field: "included_accessories",
+              value: list
             })
           ]
         : [];
@@ -2448,20 +2549,13 @@ export class LunaChatEngine {
   }
 
   private applyPolicyOutcome(params: {
-    kRes: ReturnType<KnowledgeService["search"]>;
+    kRes: SearchKnowledgeResult;
     topic: string;
-    channel: string;
     outcomes: TurnOutcome[];
     answerParts: string[];
-    addCitation: (c: Omit<Citation, "id">) => string;
+    registry: EvidenceRegistry;
     knowledgeVersions: Set<string>;
-    knowledgeGaps: Array<{
-      intent: string;
-      variant_id: string;
-      field: string;
-      reason: string;
-      source_version: string;
-    }>;
+    knowledgeGaps: KnowledgeGapItem[];
     addContactActionsOnce: (issueSummary: string) => void;
     rawIssue: string;
   }): void {
@@ -2469,20 +2563,13 @@ export class LunaChatEngine {
     if (kRes.status === "matched" && kRes.documents[0]) {
       const doc = kRes.documents[0];
       params.knowledgeVersions.add(doc.version);
-      const evId = params.addCitation({
-        kind: doc.kind,
-        version: doc.version,
-        document_id: doc.document_id,
-        clause_id: doc.clauses[0]?.clause_id ?? doc.document_id,
-        title: doc.title,
-        source_url: doc.source_url
-      });
+      const clauseIds = params.registry.addKnowledgeClauses(doc);
       params.answerParts.push(renderPolicyText(doc));
       params.outcomes.push({
         intent: `policy:${topic}`,
         result: "answered",
         reason: "verified",
-        evidence_ids: [evId]
+        evidence_ids: clauseIds
       });
       return;
     }
@@ -2569,82 +2656,6 @@ export class LunaChatEngine {
     params.addContactActionsOnce(params.rawIssue);
   }
 
-  private mergeConstraintsIntoState(
-    state: ConversationState,
-    parsed: ReturnType<typeof parseConstraints>,
-    llmPlan: LlmAnalysisPlan | null
-  ): void {
-    // Switching product category resets category-specific constraints & stale references (v3 §6.4!)
-    if (parsed.category && state.category && parsed.category !== state.category) {
-      state.required_features = [];
-      state.preferred_features = [];
-      state.excluded_features = [];
-      state.mount_type = null;
-      state.current_product_id = null;
-      state.current_variant_id = null;
-    }
-    if (parsed.category) state.category = parsed.category;
-
-    if (parsed.budget.budget_operator && parsed.budget.budget_amount_vnd !== null) {
-      state.budget_amount_vnd = parsed.budget.budget_amount_vnd;
-      state.budget_min_vnd = parsed.budget.budget_min_vnd;
-      state.budget_operator = parsed.budget.budget_operator;
-      state.preferred_budget_vnd = null;
-    } else if (parsed.budget.preferred_budget_vnd !== null) {
-      state.preferred_budget_vnd = parsed.budget.preferred_budget_vnd;
-      // Do NOT force approx into hard cap!
-      state.budget_amount_vnd = null;
-      state.budget_operator = null;
-    }
-
-    if (parsed.mount_type) state.mount_type = parsed.mount_type;
-    if (parsed.require_in_stock !== null) state.require_in_stock = parsed.require_in_stock;
-
-    for (const f of parsed.unrequired_features) {
-      state.required_features = state.required_features.filter((x) => x !== f);
-      state.preferred_features = state.preferred_features.filter((x) => x !== f);
-    }
-    for (const f of parsed.excluded_features) {
-      state.required_features = state.required_features.filter((x) => x !== f);
-      state.preferred_features = state.preferred_features.filter((x) => x !== f);
-      if (!state.excluded_features.includes(f)) state.excluded_features.push(f);
-    }
-    for (const f of parsed.required_features) {
-      state.excluded_features = state.excluded_features.filter((x) => x !== f);
-      state.preferred_features = state.preferred_features.filter((x) => x !== f);
-      if (!state.required_features.includes(f)) state.required_features.push(f);
-    }
-    for (const f of parsed.preferred_features) {
-      if (!state.required_features.includes(f) && !state.preferred_features.includes(f)) {
-        state.preferred_features.push(f);
-      }
-    }
-
-    // Apply LLM changes ONLY for fields not already explicitly set by deterministic parser
-    if (llmPlan) {
-      for (const ch of llmPlan.changes) {
-        if (ch.field === "category" && ch.op === "set" && !parsed.category && typeof ch.value === "string") {
-          if (ch.value === "study_lamp" || ch.value === "night_lamp" || ch.value === "accessory") {
-            state.category = ch.value;
-          }
-        }
-        if (ch.field === "mount_type" && ch.op === "set" && !parsed.mount_type && typeof ch.value === "string") {
-          if (
-            ch.value === "clamp" ||
-            ch.value === "wall_mount" ||
-            ch.value === "desk_stand" ||
-            ch.value === "foldable"
-          ) {
-            state.mount_type = ch.value;
-          }
-        }
-        if (ch.field === "require_in_stock" && ch.op === "set" && parsed.require_in_stock === null && typeof ch.value === "boolean") {
-          state.require_in_stock = ch.value;
-        }
-      }
-    }
-  }
-
   private toProductCard(
     product: Product,
     variant: Variant,
@@ -2677,15 +2688,12 @@ export class LunaChatEngine {
   }
 
   private async finalizeSuccess(params: {
-    conversationId: string;
-    turnId: string;
-    attemptId: string;
+    ctx: TurnContext;
     expectedStateVersion: number;
     state: ConversationState;
-    requestId: string;
     answerParts: string[];
     productCards: ProductCard[];
-    citations: Citation[];
+    registry: EvidenceRegistry;
     followUp: FollowUp | null;
     catalogVersion: string | null;
     contactVersion: string | null;
@@ -2693,88 +2701,89 @@ export class LunaChatEngine {
     actions: TurnAction[];
     generalGuidanceLabel: string | null;
     knowledgeVersions: string[];
-    attempts: LlmAttemptRecord[];
-    usage: LlmUsageSummary;
-    route: string;
-    knowledgeGaps: Array<{
-      intent: string;
-      variant_id: string;
-      field: string;
-      reason: string;
-      source_version: string;
-    }>;
-    now: Date;
+    knowledgeGaps: KnowledgeGapItem[];
     redactedUserMessage: string;
-    recommendedVariantIds?: string[];
   }): Promise<ChatEngineResult> {
+    const { ctx } = params;
     const status = aggregateStatus(params.outcomes);
     const answer = params.answerParts.filter(Boolean).join(" ").trim();
 
-    // Update rolling redacted turn history (capped at MAX_CONTEXT_TURNS * 2 entries)
-    params.state.recent_turns = [
+    params.state.recent_turns = this.config.maxContextTurns === 0 ? [] : [
       ...params.state.recent_turns,
       { role: "user" as const, text: params.redactedUserMessage.slice(0, 300) },
       { role: "assistant" as const, text: answer.slice(0, 300) }
     ].slice(-Math.max(2, this.config.maxContextTurns * 2));
 
+    const displayed = params.productCards.slice(0, 3);
+    const displayedIds = displayed.map((card) => card.variant_id);
+    if (displayedIds.length) {
+      params.state.last_recommended_variant_ids = displayedIds;
+      params.state.last_list_turn_id = ctx.turnId;
+      params.state.last_catalog_version = params.catalogVersion;
+    }
     const response: ChatResponseBody = {
-      request_id: params.requestId,
-      turn_id: params.turnId,
-      conversation_id: params.conversationId,
+      request_id: ctx.requestId,
+      turn_id: ctx.turnId,
+      conversation_id: ctx.conversationId,
       status,
       answer,
-      products: params.productCards.slice(0, 3),
-      citations: params.citations,
+      products: displayed,
+      citations: params.registry.citations,
       follow_up: params.followUp,
       catalog_version: params.catalogVersion,
       contact_version: params.contactVersion,
       outcomes: params.outcomes,
-      actions: params.actions,
+      actions: params.actions.filter((action) =>
+        action.type !== "open_product" || displayed.some((card) => card.action_id === action.id)
+      ),
       ...(params.generalGuidanceLabel ? { general_guidance_label: params.generalGuidanceLabel } : {})
     };
 
     const commit = await this.repo.completeTurn({
-      conversationId: params.conversationId,
-      turnId: params.turnId,
-      attemptId: params.attemptId,
+      conversationId: ctx.conversationId,
+      turnId: ctx.turnId,
+      attemptId: ctx.attemptId,
       expectedStateVersion: params.expectedStateVersion,
       newState: params.state,
       response,
       httpStatus: 200,
       catalogVersion: params.catalogVersion,
       knowledgeVersions: params.knowledgeVersions,
-      promptVersion: PROMPT_VERSION,
-      attempts: params.attempts,
-      usage: params.usage as unknown as Record<string, unknown>,
-      route: params.route,
-      recommendedVariantIds: params.recommendedVariantIds ?? [],
+      promptVersion: ctx.route.startsWith("single_agent") ? "luna-v3-m2-1.0" : PROMPT_VERSION,
+      attempts: ctx.attempts,
+      usage: ctx.usage as unknown as Record<string, unknown>,
+      route: ctx.route,
+      recommendedVariantIds: displayedIds,
       knowledgeGaps: params.knowledgeGaps,
-      now: params.now
+      now: ctx.now
     });
 
     if (!commit.committed) {
+      ctx.stopReason = "stale_write_rejected";
       return {
         httpStatus: 409,
         body: buildError(
-          params.requestId,
+          ctx.requestId,
           "STALE_TURN",
           "Cuộc trò chuyện đã có cập nhật mới hơn. Vui lòng gửi lại nếu bạn vẫn cần hỗ trợ.",
           false
         ),
         route: "stale_write_rejected",
-        modelCalls: params.usage.model_calls,
-        attempts: params.attempts,
-        usage: params.usage
+        modelCalls: ctx.usage.model_calls,
+        attempts: ctx.attempts,
+        usage: ctx.usage,
+        metrics: ctx.getMetrics()
       };
     }
 
     return {
       httpStatus: 200,
       body: response,
-      route: params.route,
-      modelCalls: params.usage.model_calls,
-      attempts: params.attempts,
-      usage: params.usage
+      route: ctx.route,
+      modelCalls: ctx.usage.model_calls,
+      attempts: ctx.attempts,
+      usage: ctx.usage,
+      metrics: ctx.getMetrics()
     };
   }
 }

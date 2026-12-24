@@ -18,6 +18,7 @@
     "test:g0:node": "node web-integration/test-luna-api.mjs",
     "test:unit": "vitest run",
     "test:evals": "tsx scripts/run-evals.ts",
+    "benchmark:m1-m2": "tsx scripts/benchmark-m1-m2.ts",
     "test:e2e": "python tests/e2e/run_playwright_e2e.py",
     "test": "npm run test:g0:py && npm run test:g0:node && npm run test:unit && npm run test:evals",
     "verify": "npm run typecheck && npm run lint && npm run build && npm run test"

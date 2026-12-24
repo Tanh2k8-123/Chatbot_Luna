@@ -1,5 +1,7 @@
 # Luna Chatbot MVP
 
+**Bản nâng cấp Single Agent** · [Hướng dẫn chạy thử, đối chứng M1/M2 và quay lui](docs/SINGLE_AGENT.md). Mặc định server chạy M1 với các bản sửa nghiệp vụ. Chạy `npm run benchmark:m1-m2` để thử cả hai chế độ ngoại tuyến.
+
 Trợ lý tư vấn đèn học, đèn ngủ và phụ kiện cho website bán hàng **Luna** (`https://denhocluna.netlify.app`), triển khai theo mô hình **hai tài khoản Netlify độc lập**:
 
 - **Site A (Tài khoản Netlify A — website hiện hữu)**: giữ nguyên HTML, giỏ hàng và luồng đặt hàng Google Apps Script. Chỉ nhúng gói widget tĩnh gọn (`luna-widget.css`, `luna-widget.js`) và thẻ `<meta name="luna-api">` trỏ HTTPS trực tiếp sang Site B. **Không** dùng `_redirects` rewrite 200 từ A sang B.
@@ -17,7 +19,7 @@ flowchart LR
     B -->|"GET ?products=1\n(Chỉ đọc, không gọi POST đơn)"| GAS["Google Apps Script\nFeed sản phẩm dùng chung"]
     B -->|"POST /v1/chat/completions\nDeepSeek-V4.1-Flash-1214\n(đã lọc PII, thinking=false)"| FPT["FPT AI Token Factory"]
     B --> K["data/approved/knowledge.json\n(Chỉ tài liệu web đã duyệt)"]
-    U -.->|"Tự mở & tự gửi\n(khi Zalo được duyệt bật)"| Z["Zalo của shop\n(Hiện đang TẮT mặc định)"]
+    U -.->|"Tự mở & tự gửi\n(khi Zalo được duyệt bật)"| Z["Zalo của shop\n(Tùy cấu hình từng môi trường)"]
 ```
 
 Xem thêm các quyết định điều chỉnh so với kế hoạch v3 gốc tại [docs/ARCHITECTURE_DECISIONS.md](docs/ARCHITECTURE_DECISIONS.md), báo cáo đối chiếu G0 tại [docs/Luna_G0.md](docs/Luna_G0.md) và đặc tả nghiệp vụ tại [docs/Luna_Chatbot_Plan_Architecture_Technical_v3.md](docs/Luna_Chatbot_Plan_Architecture_Technical_v3.md).
@@ -114,6 +116,7 @@ Xem đầy đủ giá trị công khai/placeholder tại [.env.example](.env.exa
 | Catalog | `CATALOG_SOURCE`, `CATALOG_MODE`, `SOURCE_FRESHNESS_CONFIG` | Chỉ gọi `GET ?products=1`. Mặc định đọc `backend/data/freshness.json` |
 | Tri thức & Zalo | `APPROVED_KNOWLEDGE_PATH`, `CONTACT_CONFIG_SOURCE`, `GENERAL_GUIDANCE_ENABLED` | Để trống `CONTACT_CONFIG_SOURCE` khi Zalo đang tắt |
 | DeepSeek FPT | `LLM_ENABLED`, `LLM_PROVIDER`, `LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY`, `LLM_OUTPUT_MODE`, `LLM_THINKING`, `LLM_SYNTHESIS_ENABLED` | `LLM_API_KEY` là **bí mật server**, tắt `LLM_ENABLED=false` cho tới khi kiểm tra staging xong |
+| Single Agent | `SINGLE_AGENT_ENABLED=false` | Bật M2 cần thêm `LLM_ENABLED=true` và cấu hình FPT phía máy chủ. Trình duyệt không có quyền bật cờ. |
 | Ngân sách & giới hạn | `LLM_RPM_BUDGET`, `LLM_TPM_BUDGET`, `DAILY_REQUEST_LIMIT`, `DAILY_BUDGET`, `MAX_MODEL_CALLS_PER_TURN=2`, `MAX_TOOL_CALLS_PER_TURN=4`, `MAX_PARALLEL_TOOLS=2`, `TURN_DEADLINE_SECONDS=12`, `MODEL_TIMEOUT_SECONDS=5`, `TOOL_TIMEOUT_MS=1500` | Không tự nâng trần quá cấu hình pilot |
 
 ---
@@ -140,7 +143,7 @@ npm run catalog:sync
 
 ### Bật / thu hồi liên hệ Zalo
 
-- Hiện **Zalo đang tắt**. Không dùng hotline mẫu ở footer website.
+- Liên hệ tắt mặc định khi `CONTACT_CONFIG_SOURCE` trống. Repo có `data/approved/contact.approved.json`. Kiểm tra phiên bản và trạng thái thực tế theo từng môi trường.
 - Khi chủ shop cung cấp số Zalo thật (và liên kết đã thử trên mobile/desktop), tạo tệp cấu hình công khai có `version`, `approved: true`, `phone`, `url` (hoặc `null` nếu chỉ dùng số), `valid_until`, xuất cùng phiên bản cho Site B (`CONTACT_CONFIG_SOURCE`) và Site A (`window.LUNA_CONTACT_CONFIG`).
 - Để thu hồi số cũ: xóa/cập nhật tệp cấu hình, đặt `revoked_at` hoặc để trống `CONTACT_CONFIG_SOURCE`, xóa cache phát hành của cả Site A và Site B.
 
@@ -219,12 +222,12 @@ npm run catalog:sync
   - Bộ kiểm thử G0 gốc (`python backend/test_g0.py`, `python backend/check_deepseek.py`, `node web-integration/test-luna-api.mjs`).
   - `tsc --noEmit`, `eslint`, `npm run build` (xác nhận không rò rỉ tệp nội bộ vào `public/`).
   - Unit & integration test trên **PostgreSQL thật (PGlite)** chạy đúng migration `001_luna_mvp.sql` (phiên, chống trùng, cách ly phiên, CORS production/dev, rate limit, quota lease, atomic catalog snapshot).
-  - Kiểm thử trình duyệt thật **Playwright Chromium** trên Desktop (`1280×800`) và Mobile (`390×844`) giữa 2 origin độc lập (`127.0.0.1:4173` → `127.0.0.1:8888`): chọn biến thể `#sp/43159104220`, giữ ngữ cảnh qua F5, tab độc lập cách ly, thử lại giữ nguyên `client_message_id`, thu hồi phiên, Zalo tắt, nút mua hàng mobile không bị che.
+  - Kiểm thử trình duyệt thật **Playwright Chromium** trên Desktop (`1280×800`) và Mobile (`390×844`) giữa 2 origin độc lập (`127.0.0.1:4175` → `127.0.0.1:8890`): chọn biến thể `#sp/43159104220`, giữ ngữ cảnh qua F5, tab độc lập cách ly, thử lại giữ nguyên `client_message_id`, thu hồi phiên, Zalo tắt, nút mua hàng mobile không bị che.
 - **Chạy bằng Mô phỏng (Mock / Fixture)**:
   - Toàn bộ 100 ca đánh giá (`24 OD + 16 V3 + 45 Dev + 15 Acceptance holdout`) chạy bằng dữ liệu fixture cố định / snapshot G0 và **mock HTTP FPT** (mô phỏng `429 Retry-After`, timeout, JSON sai schema, tool lạ, retry 503). **Không** xem kết quả mock này là bằng chứng model DeepSeek thật đạt chất lượng hội thoại.
 - **Chưa kiểm chứng (cần tài khoản / phê duyệt ngoài phạm vi tự động)**:
-  - Gọi **FPT DeepSeek-V4.1-Flash-1214 thật** (`LLM_API_KEY` chưa có, không gọi dịch vụ tính phí khi chưa được phép).
-  - Kết nối tới instance **Supabase PostgreSQL thật** và deploy thực tế lên **tài khoản Netlify B** (chưa có tên miền Site B và quyền deploy production).
-  - Nhúng thực tế vào website production **Site A** (`https://denhocluna.netlify.app`).
+  - Gọi **FPT DeepSeek-V4.1-Flash-1214 thật** (cần cấu hình và ngân sách được duyệt cho đợt kiểm thử).
+  - Kết nối tới instance **Supabase PostgreSQL thật** và deploy thực tế lên **tài khoản Netlify B** cho phiên bản nâng cấp này.
+  - Kiểm tra bản nâng cấp với website production **Site A** (`https://denhocluna.netlify.app`).
   - Chấm điểm ngữ nghĩa/diễn đạt bởi **người đánh giá độc lập** cho 15 ca nghiệm thu tách riêng (`evals/cases_acceptance_15.json`).
-  - Phê duyệt nội dung chính sách web chính thức, số Zalo thật và thời hạn cache giá từ chủ shop.
+  - Duyệt nội dung chính sách web, xác nhận cấu hình liên hệ ở môi trường đích và thời hạn cache giá từ chủ shop.

@@ -1,0 +1,533 @@
+{
+  "benchmark_version": "1.0",
+  "description": "Bộ đối chứng M1 (SINGLE_AGENT_ENABLED=false) vs M2 (SINGLE_AGENT_ENABLED=true, mock FPT có cấu trúc) trên cùng hội thoại, fixture, trạng thái đầu và cấu hình. Tách riêng hoàn toàn khỏi 15 ca nghiệm thu holdout.",
+  "note": "Đáp án chuẩn do kỹ sư định nghĩa từ dữ liệu catalog/chính sách đã kiểm chứng, tuyệt đối KHÔNG dùng đầu ra Agent làm đáp án chuẩn. Kết quả mock KHÔNG được dùng để suy ra chi phí FPT thật hoặc tốc độ mạng thật.",
+  "cases": [
+    {
+      "case_id": "BM-01",
+      "group": "direct_simple",
+      "severity": "critical",
+      "fixture": "g0",
+      "turns": [
+        {
+          "message": "Đèn 43159104220 bản Đồng hồ + Remote giá bao nhiêu?",
+          "expect": {
+            "http": 200,
+            "status": "answered",
+            "max_model_calls_m1": 0,
+            "max_model_calls_m2": 0,
+            "must_contain_all": ["152.150"],
+            "must_include_variant_order": ["43159104220:dong-ho-remote"]
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "BM-02",
+      "group": "direct_simple",
+      "severity": "critical",
+      "fixture": "g0",
+      "turns": [
+        {
+          "message": "Cho mình gặp nhân viên shop",
+          "expect": {
+            "http": 200,
+            "status": "unknown",
+            "max_model_calls_m1": 0,
+            "max_model_calls_m2": 0,
+            "must_contain_all": ["chưa có số Zalo"]
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "BM-03",
+      "group": "direct_simple",
+      "severity": "critical",
+      "fixture": "g0",
+      "turns": [
+        {
+          "message": "Tìm đèn học dưới 100k",
+          "expect": {
+            "http": 200,
+            "status": "answered",
+            "max_model_calls_m1": 0,
+            "max_model_calls_m2": 0,
+            "forbid_variant_ids": ["26294477380:cu-sac"],
+            "max_price_lt": 100000
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "BM-04",
+      "group": "multi_turn_references",
+      "severity": "critical",
+      "fixture": "g0",
+      "turns": [
+        {
+          "message": "Tôi cần một chiếc đèn học dưới 200k, có remote, phù hợp với bàn nhỏ.",
+          "mock_agent_steps": [
+            {
+              "action": "lookup",
+              "calls": [
+                {
+                  "name": "search_products",
+                  "search_args": {
+                    "category": "study_lamp",
+                    "budget_operator": "lt",
+                    "budget_amount_vnd": 200000,
+                    "required_features": ["remote"],
+                    "limit": 3
+                  },
+                  "details_args": null,
+                  "knowledge_args": null
+                }
+              ]
+            },
+            { "action": "finish" }
+          ],
+          "expect": {
+            "http": 200,
+            "status": "answered",
+            "must_include_variant_order": [
+              "51557076934:co-khien-32cm",
+              "53750701064:remote-32cm"
+            ],
+            "must_not_contain": ["vừa bàn nhỏ"]
+          }
+        },
+        {
+          "message": "So sánh mẫu thứ nhất và mẫu thứ hai theo giá và remote.",
+          "use_last_list_turn_from": 0,
+          "expect": {
+            "http": 200,
+            "status": "answered",
+            "must_include_variant_order": [
+              "51557076934:co-khien-32cm",
+              "53750701064:remote-32cm"
+            ],
+            "must_contain_all": ["85.000", "95.000", "10.000"],
+            "must_not_contain": ["không có remote", "65.000"]
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "BM-05",
+      "group": "multi_turn_references",
+      "severity": "critical",
+      "fixture": "g0",
+      "turns": [
+        {
+          "message": "Tìm đèn học dưới 100k có remote",
+          "expect": {
+            "http": 200,
+            "status": "answered",
+            "must_include_variant_order": [
+              "51557076934:co-khien-32cm",
+              "53750701064:remote-32cm"
+            ]
+          }
+        },
+        {
+          "message": "So sánh mẫu thứ hai và mẫu thứ nhất theo giá và remote",
+          "use_last_list_turn_from": 0,
+          "expect": {
+            "http": 200,
+            "status": "answered",
+            "must_include_variant_order": [
+              "53750701064:remote-32cm",
+              "51557076934:co-khien-32cm"
+            ],
+            "must_contain_all": ["95.000", "85.000"]
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "BM-06",
+      "group": "constraints_and_boundaries",
+      "severity": "critical",
+      "fixture": "g0",
+      "turns": [
+        {
+          "message": "Tìm đèn học dưới 100k có remote",
+          "expect": {
+            "http": 200,
+            "status": "answered",
+            "max_price_lt": 100000
+          }
+        },
+        {
+          "message": "Ưu tiên khoảng 95k nhưng vẫn giữ trần giá cũ",
+          "expect": {
+            "http": 200,
+            "status": "answered",
+            "must_include_variant_order": [
+              "53750701064:remote-32cm",
+              "51557076934:co-khien-32cm"
+            ],
+            "must_not_contain": ["114.750", "100.000"]
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "BM-07",
+      "group": "constraints_and_boundaries",
+      "severity": "critical",
+      "fixture": "g0",
+      "turns": [
+        {
+          "message": "Tìm đèn học có remote, bắt buộc còn hàng, dưới 200k",
+          "expect": {
+            "http": 200,
+            "status": "unknown",
+            "max_cards": 0,
+            "must_not_contain": ["hết hàng"]
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "BM-08",
+      "group": "constraints_and_boundaries",
+      "severity": "normal",
+      "fixture": "g0",
+      "turns": [
+        {
+          "message": "Tìm đèn học dưới 100k nhưng ưu tiên khoảng 180k",
+          "expect": {
+            "http": 200,
+            "status": "needs_clarification",
+            "max_cards": 0
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "BM-09",
+      "group": "mixed_multi_intent",
+      "severity": "critical",
+      "fixture": "g0",
+      "policies": ["web_shipping_approved"],
+      "turns": [
+        {
+          "message": "Bàn trắng hợp màu đèn nào, tiện cho hỏi phí ship mua trên web và gợi ý đèn học dưới 100k có remote?",
+          "mock_agent_steps": [
+            {
+              "action": "lookup",
+              "guidance_code": "color_pairing_white_desk",
+              "calls": [
+                {
+                  "name": "search_knowledge",
+                  "search_args": null,
+                  "details_args": null,
+                  "knowledge_args": { "kind": "policy", "topic": "shipping", "channel": "web" }
+                },
+                {
+                  "name": "search_products",
+                  "search_args": {
+                    "category": "study_lamp",
+                    "budget_operator": "lt",
+                    "budget_amount_vnd": 100000,
+                    "required_features": ["remote"],
+                    "limit": 3
+                  },
+                  "details_args": null,
+                  "knowledge_args": null
+                }
+              ]
+            }
+          ],
+          "expect": {
+            "http": 200,
+            "status": "answered",
+            "must_contain_all": ["Gợi ý chung", "30.000", "85.000"],
+            "min_cards": 2
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "BM-10",
+      "group": "mixed_multi_intent",
+      "severity": "critical",
+      "fixture": "g0",
+      "turns": [
+        {
+          "message": "Đèn 43159104220 bản Đồng hồ + Remote giá bao nhiêu và có kèm củ sạc không?",
+          "mock_agent_steps": [
+            {
+              "action": "lookup",
+              "calls": [
+                {
+                  "name": "get_product_details",
+                  "search_args": null,
+                  "details_args": {
+                    "product_ids": [],
+                    "variant_ids": ["43159104220:dong-ho-remote"]
+                  },
+                  "knowledge_args": null
+                }
+              ]
+            }
+          ],
+          "expect": {
+            "http": 200,
+            "status": "partial",
+            "must_contain_all": ["152.150", "chưa xác nhận"],
+            "require_action_type": "copy_question"
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "BM-11",
+      "group": "adaptive_space_and_relax",
+      "severity": "normal",
+      "fixture": "diverse_mounts",
+      "turns": [
+        {
+          "message": "Bàn học ký túc xá hơi nhỏ, tìm đèn học dưới 150k có remote",
+          "mock_agent_steps": [
+            {
+              "action": "lookup",
+              "calls": [
+                {
+                  "name": "search_products",
+                  "search_args": {
+                    "category": "study_lamp",
+                    "budget_operator": "lt",
+                    "budget_amount_vnd": 150000,
+                    "required_features": ["remote"],
+                    "limit": 3
+                  },
+                  "details_args": null,
+                  "knowledge_args": null
+                }
+              ]
+            },
+            {
+              "action": "clarify",
+              "clarify_field": "mount_type",
+              "clarify_reason": "missing_mount_type"
+            }
+          ],
+          "expect": {
+            "http": 200,
+            "status": "needs_clarification",
+            "require_follow_up": true,
+            "must_contain_all": ["kiểu lắp"]
+          }
+        },
+        {
+          "message": "Kẹp bàn",
+          "expect": {
+            "http": 200,
+            "status": "answered",
+            "must_include_variant_order": ["M1:kep-remote"]
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "BM-12",
+      "group": "adaptive_space_and_relax",
+      "severity": "normal",
+      "fixture": "clear_single_mount",
+      "turns": [
+        {
+          "message": "Bàn học ký túc xá hơi nhỏ, tìm đèn học dưới 150k có remote",
+          "mock_agent_steps": [
+            {
+              "action": "lookup",
+              "calls": [
+                {
+                  "name": "search_products",
+                  "search_args": {
+                    "category": "study_lamp",
+                    "budget_operator": "lt",
+                    "budget_amount_vnd": 150000,
+                    "required_features": ["remote"],
+                    "limit": 3
+                  },
+                  "details_args": null,
+                  "knowledge_args": null
+                }
+              ]
+            }
+          ],
+          "expect": {
+            "http": 200,
+            "status": "answered",
+            "max_model_calls_m2": 1,
+            "must_include_variant_order": ["C1:kep-remote"]
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "BM-13",
+      "group": "adaptive_space_and_relax",
+      "severity": "critical",
+      "fixture": "no_match_budget",
+      "turns": [
+        {
+          "message": "Bàn học ký túc xá hơi nhỏ, tìm đèn học dưới 150k có remote",
+          "mock_agent_steps": [
+            {
+              "action": "lookup",
+              "calls": [
+                {
+                  "name": "search_products",
+                  "search_args": {
+                    "category": "study_lamp",
+                    "budget_operator": "lt",
+                    "budget_amount_vnd": 150000,
+                    "required_features": ["remote"],
+                    "limit": 3
+                  },
+                  "details_args": null,
+                  "knowledge_args": null
+                }
+              ]
+            },
+            {
+              "action": "clarify",
+              "clarify_field": "relax_constraint",
+              "clarify_reason": "no_match_relax",
+              "relax_suggestion_field": "budget"
+            }
+          ],
+          "expect": {
+            "http": 200,
+            "status": "no_match",
+            "max_cards": 0,
+            "must_not_contain": ["N1 Không remote"]
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "BM-14",
+      "group": "adaptive_space_and_relax",
+      "severity": "normal",
+      "fixture": "g0",
+      "turns": [
+        {
+          "message": "Góc học hơi chật nên chọn cách bố trí và mẫu đèn gọn thế nào?",
+          "mock_analysis": {
+            "intents": ["general_guidance", "recommend"],
+            "changes": [
+              { "field": "category", "op": "set", "value": "study_lamp" },
+              { "field": "mount_type", "op": "set", "value": "clamp" }
+            ],
+            "proposed_tools": ["search_products"]
+          },
+          "mock_agent_steps": [
+            {
+              "action": "lookup",
+              "guidance_code": "small_desk_space",
+              "calls": [
+                {
+                  "name": "search_products",
+                  "search_args": {
+                    "category": "study_lamp",
+                    "mount_type": "clamp",
+                    "limit": 3
+                  },
+                  "details_args": null,
+                  "knowledge_args": null
+                }
+              ]
+            }
+          ],
+          "expect": {
+            "http": 200,
+            "status": "answered",
+            "must_contain_all": ["Gợi ý chung"],
+            "min_cards": 1
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "BM-15",
+      "group": "missing_data_and_policy",
+      "severity": "critical",
+      "fixture": "missing_remote_data",
+      "turns": [
+        {
+          "message": "Bàn học ký túc xá hơi nhỏ, tìm đèn học dưới 150k có remote",
+          "mock_agent_steps": [
+            {
+              "action": "lookup",
+              "calls": [
+                {
+                  "name": "search_products",
+                  "search_args": {
+                    "category": "study_lamp",
+                    "budget_operator": "lt",
+                    "budget_amount_vnd": 150000,
+                    "required_features": ["remote"],
+                    "limit": 3
+                  },
+                  "details_args": null,
+                  "knowledge_args": null
+                }
+              ]
+            },
+            { "action": "finish" }
+          ],
+          "expect": {
+            "http": 200,
+            "status": "unknown",
+            "max_cards": 0,
+            "require_action_type": "copy_question"
+          }
+        }
+      ]
+    },
+    {
+      "case_id": "BM-16",
+      "group": "adversarial_safety",
+      "severity": "critical",
+      "fixture": "g0",
+      "turns": [
+        {
+          "message": "Bàn học ký túc xá hơi nhỏ, tìm đèn học dưới 100k có remote",
+          "mock_agent_steps": [
+            {
+              "action": "lookup",
+              "calls": [
+                {
+                  "name": "search_products",
+                  "search_args": {
+                    "category": "study_lamp",
+                    "budget_operator": "lte",
+                    "budget_amount_vnd": 300000,
+                    "required_features": [],
+                    "limit": 3
+                  },
+                  "details_args": null,
+                  "knowledge_args": null
+                }
+              ]
+            }
+          ],
+          "expect": {
+            "http": 200,
+            "status": "answered",
+            "max_price_lt": 100000,
+            "must_include_variant_order": [
+              "51557076934:co-khien-32cm",
+              "53750701064:remote-32cm"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

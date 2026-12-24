@@ -629,6 +629,10 @@ export function searchProducts(
         reasonParts.push(`Giá ${formatVnd(variant.price_vnd)} (dưới ${formatVnd(input.budget_amount_vnd)})`);
       } else if (input.budget_operator === "lte" && input.budget_amount_vnd) {
         reasonParts.push(`Giá ${formatVnd(variant.price_vnd)} (trong mức tối đa ${formatVnd(input.budget_amount_vnd)})`);
+      } else if (input.budget_operator === "range" && input.budget_amount_vnd) {
+        reasonParts.push(
+          `Giá ${formatVnd(variant.price_vnd)} (trong khoảng ${formatVnd(input.budget_min_vnd ?? 0)} - ${formatVnd(input.budget_amount_vnd)})`
+        );
       } else if (input.preferred_budget_vnd) {
         reasonParts.push(`Giá ${formatVnd(variant.price_vnd)} (gần mức khoảng ${formatVnd(input.preferred_budget_vnd)})`);
       } else {

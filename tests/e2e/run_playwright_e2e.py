@@ -39,14 +39,16 @@ def run_e2e() -> None:
         "PORT_B": str(PORT_B),
         "PGLITE_DATA_DIR": ":memory:",
         "LLM_ENABLED": "false",
+        "DATABASE_URL": "",
+        "CONTACT_CONFIG_SOURCE": "",
+        "LLM_API_KEY": "",
+        "SINGLE_AGENT_ENABLED": "false",
     }
     proc = subprocess.Popen(
-        ["npx.cmd" if os.name == "nt" else "npx", "tsx", "scripts/dev-local.ts"],
+        ["node", "--import", "tsx", "scripts/dev-local.ts"],
         cwd=str(ROOT),
         env=env,
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
-        text=True,
+        stdout=subprocess.DEVNULL,
     )
 
     try:
@@ -63,12 +65,15 @@ def run_e2e() -> None:
             page = ctx1.new_page()
 
             api_calls = []
-            page.on(
-                "request",
-                lambda req: api_calls.append((req.method, req.url, req.post_data))
-                if URL_B in req.url
-                else None,
-            )
+            forbidden_outbound = []
+
+            def track_req(req):
+                if URL_B in req.url:
+                    api_calls.append((req.method, req.url, req.post_data))
+                if "script.google.com" in req.url or "zalo.me" in req.url or "token-api.fpt.ai" in req.url:
+                    forbidden_outbound.append((req.method, req.url))
+
+            page.on("request", track_req)
 
             page.goto(URL_A, wait_until="networkidle")
 
@@ -130,6 +135,47 @@ def run_e2e() -> None:
             page.wait_for_function(
                 "document.querySelectorAll('.luna-msg--assistant').length >= 3"
             )
+
+            # Case A multi-turn compare on live widget: under 200k with remote -> compare 1st & 2nd
+            page.fill(
+                "#luna-chat-input",
+                "Tôi cần một chiếc đèn học dưới 200k, có remote, phù hợp với bàn nhỏ.",
+            )
+            page.click(".luna-chat-submit")
+            page.wait_for_function(
+                "document.querySelectorAll('.luna-msg--assistant').length >= 4"
+            )
+            page.fill(
+                "#luna-chat-input",
+                "So sánh mẫu thứ nhất và mẫu thứ hai theo giá và remote.",
+            )
+            page.click(".luna-chat-submit")
+            page.wait_for_function(
+                "document.querySelectorAll('.luna-msg--assistant').length >= 5"
+            )
+            last_compare_msg = page.locator(".luna-msg--assistant").last
+            compare_text = last_compare_msg.inner_text()
+            assert "85.000" in compare_text and "95.000" in compare_text
+            assert "không có remote" not in compare_text.lower()
+            assert last_compare_msg.locator(".luna-card").count() == 2
+            # Clicking product card link updates #sp/ route on demo storefront cleanly
+            first_cta_href = last_compare_msg.locator(".luna-card-cta").first.get_attribute("href")
+            assert first_cta_href and first_cta_href.startswith("#sp/")
+            last_compare_msg.locator(".luna-card-cta").first.click()
+            page.wait_for_function("location.hash.startsWith('#sp/')")
+
+            # Missing accessory info -> shows honest missing note + copyable question box
+            page.fill(
+                "#luna-chat-input",
+                "Đèn 43159104220 bản Đồng hồ + Remote có kèm củ sạc không?",
+            )
+            page.click(".luna-chat-submit")
+            page.wait_for_function(
+                "document.querySelectorAll('.luna-msg--assistant').length >= 6"
+            )
+            missing_msg = page.locator(".luna-msg--assistant").last
+            assert "chưa xác nhận" in missing_msg.inner_text().lower()
+            assert missing_msg.locator(".luna-contact-draft").count() == 1
 
             # Zalo disabled: asking for human returns no_contact copyable summary with NO fake phone
             page.fill("#luna-chat-input", "Cho mình gặp nhân viên")
@@ -209,6 +255,7 @@ def run_e2e() -> None:
                 [URL_B, old_token],
             )
             assert revoked_status == 401
+            assert len(forbidden_outbound) == 0, f"Unexpected external requests: {forbidden_outbound}"
 
             ctx1.close()
 
