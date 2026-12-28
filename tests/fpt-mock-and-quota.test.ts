@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { loadConfig } from "../src/config/env.js";
-import { createPGliteDatabase, type Database } from "../src/db/database.js";
-import { generateSessionToken, hashSessionToken, LunaRepository } from "../src/db/repository.js";
-import { redactPii } from "../src/ai/privacy.js";
+import { loadConfig } from "../src/platform/config/index.js";
+import { createPGliteDatabase, type Database } from "../src/platform/db/index.js";
+import { QuotaLedger } from "../src/platform/llm/repository.js";
+import { generateSessionToken, hashSessionToken } from "../src/modules/conversation/index.js";
+import { redactPii } from "../src/platform/privacy/index.js";
 import { createAppRuntime } from "../src/server/runtime.js";
-import type { CatalogSnapshot } from "../src/domain/types.js";
+import type { CatalogSnapshot } from "../src/contracts/index.js";
 
 const MINI_CATALOG: CatalogSnapshot = {
   source_id: "test-fixture",
@@ -119,7 +120,7 @@ describe("FPT DeepSeek mock contract, PII redaction, error recovery & shared Pos
 
     const tok1 = generateSessionToken();
     const hash1 = hashSessionToken(tok1, config.payloadHmacKey);
-    await runtime429.repo.createConversation(hash1, 24);
+    await runtime429.conversations.createConversation(hash1, 24);
     const t0 = performance.now();
     const r429 = await runtime429.engine.handleTurn({
       tokenHash: hash1,
@@ -226,7 +227,7 @@ describe("FPT DeepSeek mock contract, PII redaction, error recovery & shared Pos
   });
 
   it("enforces daily request cap and reconciles missing usage as unreconciled in PostgreSQL", async () => {
-    const repo = new LunaRepository(db);
+    const repo = new QuotaLedger(db);
     const r1 = await repo.reserveLlmQuota({
       estimatedInputTokens: 500,
       maxOutputTokens: 500,
@@ -270,7 +271,7 @@ describe("FPT DeepSeek mock contract, PII redaction, error recovery & shared Pos
   });
 
   it("checks strict Agent schema and blocks over-budget prompts before sending", async () => {
-    const { AGENT_STEP_JSON_SCHEMA, FptDeepSeekClient } = await import("../src/ai/fptClient.js");
+    const { AGENT_STEP_JSON_SCHEMA, FptDeepSeekClient } = await import("../src/platform/llm/client.js");
     function checkSchema(schema: unknown) {
       if (!schema || typeof schema !== "object") return;
       if ("properties" in schema && schema.properties && typeof schema.properties === "object") {
@@ -299,7 +300,7 @@ describe("FPT DeepSeek mock contract, PII redaction, error recovery & shared Pos
   });
 
   it("floors fractional remainingMs so AbortSignal.timeout never throws RangeError on Node 22", async () => {
-    const { FptDeepSeekClient } = await import("../src/ai/fptClient.js");
+    const { FptDeepSeekClient } = await import("../src/platform/llm/client.js");
     const config = loadConfig({
       APP_ENV: "test",
       LLM_ENABLED: "true",

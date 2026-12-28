@@ -1,25 +1,18 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { loadConfig } from "../src/config/env.js";
-import { getDatabase } from "../src/db/database.js";
-import { LunaRepository } from "../src/db/repository.js";
-import { CatalogService, loadFreshnessConfig } from "../src/domain/catalog.js";
+import { loadConfig } from "../src/platform/config/index.js";
+import { getDatabase, type Database } from "../src/platform/db/index.js";
+import { createCatalog, loadFreshnessConfig } from "../src/modules/catalog/index.js";
 
 async function main(): Promise<void> {
   const config = loadConfig({ ...process.env, CATALOG_MODE: "live" });
   const freshness = loadFreshnessConfig(config.sourceFreshnessConfig);
   const saveToDb = process.argv.includes("--save-db");
 
-  let repo: LunaRepository | undefined;
-  let dbClose: (() => Promise<void>) | undefined;
-  if (saveToDb) {
-    const db = await getDatabase(config);
-    repo = new LunaRepository(db);
-    dbClose = () => db.close();
-  }
+  const db: Database | undefined = saveToDb ? await getDatabase(config) : undefined;
 
   try {
-    const svc = new CatalogService(config, freshness, repo);
+    const svc = createCatalog(config, freshness, db);
     const started = performance.now();
     const snapshot = await svc.refreshLiveSnapshot(20_000, new Date());
     const elapsedMs = Math.round(performance.now() - started);
@@ -54,7 +47,7 @@ async function main(): Promise<void> {
       )
     );
   } finally {
-    if (dbClose) await dbClose();
+    await db?.close();
   }
 }
 

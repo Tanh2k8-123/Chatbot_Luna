@@ -1,5 +1,5 @@
-import { loadConfig } from "../src/config/env.js";
-import { getDatabase, runMigrations } from "../src/db/database.js";
+import { loadConfig } from "../src/platform/config/index.js";
+import { getDatabase, runMigrations } from "../src/platform/db/index.js";
 
 async function main(): Promise<void> {
   const config = loadConfig();

@@ -1,4 +1,4 @@
-import { createEventsHandler } from "../../src/server/handlers.js";
+import { createEventsHandler } from "../../src/server/http/index.js";
 import { getDefaultRuntime } from "../../src/server/runtime.js";
 
 export default async (request: Request): Promise<Response> => {

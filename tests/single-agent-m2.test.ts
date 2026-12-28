@@ -1,13 +1,13 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { loadConfig } from "../src/config/env.js";
-import { renderApprovedGeneralGuidance } from "../src/domain/grounding.js";
-import { createPGliteDatabase, type Database } from "../src/db/database.js";
-import { generateSessionToken, hashSessionToken } from "../src/db/repository.js";
-import { createChatHandler, createSessionsHandler } from "../src/server/handlers.js";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { loadConfig } from "../src/platform/config/index.js";
+import { renderApprovedGeneralGuidance } from "../src/modules/chat/response/grounding.js";
+import { createPGliteDatabase, type Database } from "../src/platform/db/index.js";
+import { generateSessionToken, hashSessionToken } from "../src/modules/conversation/index.js";
+import { createChatHandler, createSessionsHandler } from "../src/server/http/index.js";
 import { createAppRuntime } from "../src/server/runtime.js";
-import type { CatalogSnapshot, ChatResponseBody } from "../src/domain/types.js";
+import type { CatalogSnapshot, ChatResponseBody } from "../src/contracts/index.js";
 
 const G0_CATALOG = JSON.parse(
   readFileSync(path.resolve(process.cwd(), "backend/data/review/catalog.json"), "utf8")
@@ -362,7 +362,7 @@ describe("Phase 2–3 Single Agent M2 — Feature Flag, Adaptive Decisions, Sema
 
     const tok = generateSessionToken();
     const hash = hashSessionToken(tok, TEST_HMAC);
-    await rtOn.repo.createConversation(hash, 24, FIXED_NOW);
+    await rtOn.conversations.createConversation(hash, 24, FIXED_NOW);
 
     // Direct human contact -> 0 LLM calls
     const rHuman = await rtOn.engine.handleTurn({
@@ -471,7 +471,7 @@ describe("Phase 2–3 Single Agent M2 — Feature Flag, Adaptive Decisions, Sema
       });
       const tok = generateSessionToken();
       const hash = hashSessionToken(tok, TEST_HMAC);
-      await rt.repo.createConversation(hash, 24, FIXED_NOW);
+      await rt.conversations.createConversation(hash, 24, FIXED_NOW);
       return { rt, hash, getCalls: () => stepCall };
     };
 
@@ -646,8 +646,11 @@ describe("Phase 2–3 Single Agent M2 — Feature Flag, Adaptive Decisions, Sema
 
       const tok = generateSessionToken();
       const hash = hashSessionToken(tok, TEST_HMAC);
-      await rt.repo.createConversation(hash, 24, FIXED_NOW);
+      await rt.conversations.createConversation(hash, 24, FIXED_NOW);
 
+      const claim = vi.spyOn(rt.conversations, "claimTurn");
+      const commit = vi.spyOn(rt.conversations, "completeTurn");
+      const fail = vi.spyOn(rt.conversations, "failTurn");
       const res = await rt.engine.handleTurn({
         tokenHash: hash,
         requestId: "adv-relax",
@@ -660,6 +663,11 @@ describe("Phase 2–3 Single Agent M2 — Feature Flag, Adaptive Decisions, Sema
       expect(res.httpStatus).toBe(200);
       expect(res.route).toBe("single_agent_fallback_m1");
       expect(res.metrics?.agent_fallback_reason).toContain("hard_constraint_relaxed");
+      expect(claim).toHaveBeenCalledTimes(1);
+      expect(commit).toHaveBeenCalledTimes(1);
+      expect(fail).not.toHaveBeenCalled();
+      expect(res.modelCalls).toBe(1);
+      expect(res.metrics?.source_reads).toBe(1);
       const b = res.body as ChatResponseBody;
       // Strict M1 fallback enforced < 100k AND remote!
       expect(b.products.every((p) => (p.price_vnd ?? 999999) < 100000)).toBe(true);
@@ -697,7 +705,7 @@ describe("Phase 2–3 Single Agent M2 — Feature Flag, Adaptive Decisions, Sema
 
       const tok = generateSessionToken();
       const hash = hashSessionToken(tok, TEST_HMAC);
-      await rt.repo.createConversation(hash, 24, FIXED_NOW);
+      await rt.conversations.createConversation(hash, 24, FIXED_NOW);
 
       const res = await rt.engine.handleTurn({
         tokenHash: hash,
@@ -745,7 +753,7 @@ describe("Phase 2–3 Single Agent M2 — Feature Flag, Adaptive Decisions, Sema
 
       const tok = generateSessionToken();
       const hash = hashSessionToken(tok, TEST_HMAC);
-      await rt.repo.createConversation(hash, 24, FIXED_NOW);
+      await rt.conversations.createConversation(hash, 24, FIXED_NOW);
 
       const r1 = await rt.engine.handleTurn({
         tokenHash: hash,
@@ -822,7 +830,7 @@ describe("Phase 2–3 Single Agent M2 — Feature Flag, Adaptive Decisions, Sema
 
       const tok = generateSessionToken();
       const hash = hashSessionToken(tok, TEST_HMAC);
-      await rt.repo.createConversation(hash, 24, FIXED_NOW);
+      await rt.conversations.createConversation(hash, 24, FIXED_NOW);
 
       const res = await rt.engine.handleTurn({
         tokenHash: hash,
@@ -867,7 +875,7 @@ describe("Phase 2–3 Single Agent M2 — Feature Flag, Adaptive Decisions, Sema
 
       const tok = generateSessionToken();
       const hash = hashSessionToken(tok, TEST_HMAC);
-      await rt.repo.createConversation(hash, 24, FIXED_NOW);
+      await rt.conversations.createConversation(hash, 24, FIXED_NOW);
 
       // Turn 1 asks mount_type
       const r1 = await rt.engine.handleTurn({
@@ -911,7 +919,7 @@ describe("Phase 2–3 Single Agent M2 — Feature Flag, Adaptive Decisions, Sema
     const run = async (message: string, decision: Record<string, unknown>) => {
       plan = decision;
       const tokenHash = hashSessionToken(generateSessionToken(), TEST_HMAC);
-      await rt.repo.createConversation(tokenHash, 24, FIXED_NOW);
+      await rt.conversations.createConversation(tokenHash, 24, FIXED_NOW);
       const res = await rt.engine.handleTurn({
         tokenHash, requestId: "guard-check",
         body: {
@@ -967,7 +975,7 @@ describe("Phase 2–3 Single Agent M2 — Feature Flag, Adaptive Decisions, Sema
       }]
     });
     const tokenHash = hashSessionToken(generateSessionToken(), TEST_HMAC);
-    await rt.repo.createConversation(tokenHash, 24, FIXED_NOW);
+    await rt.conversations.createConversation(tokenHash, 24, FIXED_NOW);
     const res = await rt.engine.handleTurn({
       tokenHash, requestId: "terms-check",
       body: { client_message_id: "terms-check", message: "Phí ship trên web bao nhiêu?" },
@@ -1028,7 +1036,7 @@ describe("Phase 2–3 Single Agent M2 — Feature Flag, Adaptive Decisions, Sema
 
       const tok = generateSessionToken();
       const hash = hashSessionToken(tok, TEST_HMAC);
-      await rt.repo.createConversation(hash, 24, FIXED_NOW);
+      await rt.conversations.createConversation(hash, 24, FIXED_NOW);
 
       const res = await rt.engine.handleTurn({
         tokenHash: hash,
@@ -1086,7 +1094,7 @@ describe("Phase 2–3 Single Agent M2 — Feature Flag, Adaptive Decisions, Sema
 
       const tok = generateSessionToken();
       const hash = hashSessionToken(tok, TEST_HMAC);
-      await rt.repo.createConversation(hash, 24, FIXED_NOW);
+      await rt.conversations.createConversation(hash, 24, FIXED_NOW);
 
       const res = await rt.engine.handleTurn({
         tokenHash: hash,
@@ -1128,7 +1136,7 @@ describe("Phase 2–3 Single Agent M2 — Feature Flag, Adaptive Decisions, Sema
 
       const tok = generateSessionToken();
       const hash = hashSessionToken(tok, TEST_HMAC);
-      await rt.repo.createConversation(hash, 24, FIXED_NOW);
+      await rt.conversations.createConversation(hash, 24, FIXED_NOW);
 
       const res = await rt.engine.handleTurn({
         tokenHash: hash,
@@ -1180,7 +1188,7 @@ describe("Phase 2–3 Single Agent M2 — Feature Flag, Adaptive Decisions, Sema
 
       const tok = generateSessionToken();
       const hash = hashSessionToken(tok, TEST_HMAC);
-      await rt.repo.createConversation(hash, 24, FIXED_NOW);
+      await rt.conversations.createConversation(hash, 24, FIXED_NOW);
 
       const res = await rt.engine.handleTurn({
         tokenHash: hash,

@@ -34,10 +34,11 @@ $env:PYTHONUTF8 = '1'
 npm run verify
 npm run benchmark:m1-m2
 npm run test:e2e
+npm run test:bundles
 ```
 
-- `verify` chạy TypeScript, lint, build, G0 Python/Node, Vitest và 100 ca ngoại tuyến. Kết quả ở `evals/latest-eval-report.json`.
-- `benchmark:m1-m2` tạo `evals/latest-m1-m2-benchmark.json`. Script báo lỗi nếu có ca xấu đi hoặc lỗi nghiêm trọng ở một trong hai chế độ. Mỗi bên dùng DB riêng. Mỗi ca dùng phiên mới, cùng mốc thời gian, bản dữ liệu và nội dung hội thoại. M1 và M2 đều được phép gọi mô hình giả lập theo schema tương ứng.
+- `verify` chạy kiểm tra ranh giới module, TypeScript, lint, build, G0 Python/Node, Vitest và 100 ca ngoại tuyến. Kết quả ở `evals/latest-eval-report.json`.
+- `benchmark:m1-m2` tạo `evals/latest-m1-m2-benchmark.json`. Script báo lỗi nếu có ca xấu đi, lỗi nghiêm trọng hoặc khác mốc từng lượt trong `evals/modular-baseline.json`. Mỗi bên dùng DB riêng. Mỗi ca dùng phiên mới, cùng mốc thời gian, bản dữ liệu và nội dung hội thoại. M1 và M2 đều được phép gọi mô hình giả lập theo schema tương ứng.
 - `test:e2e` chạy demo M1 tại hai origin `127.0.0.1:4175` và `127.0.0.1:8890`, tự dừng máy chủ khi xong. Các bài thử bao gồm chọn biến thể, so sánh, hỏi phụ kiện, tải lại trang, phát lại yêu cầu sau lỗi, thu hồi phiên, giỏ hàng demo và phản hồi trên mobile.
 - Muốn mở demo M1 thủ công, giữ cấu hình cô lập ở trên, đặt `$env:APP_ENV='local'`, chạy `npm run dev:local` và mở `http://127.0.0.1:4173`. Dùng Ctrl+C để dừng. Các biến đặt ở cửa sổ PowerShell này chỉ áp dụng cho phiên đó.
 

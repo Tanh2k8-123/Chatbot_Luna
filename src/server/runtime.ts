@@ -1,47 +1,58 @@
-import { loadConfig, type AppConfig } from "../config/env.js";
-import { getDatabase, type Database } from "../db/database.js";
-import { LunaRepository } from "../db/repository.js";
-import { FptDeepSeekClient } from "../ai/fptClient.js";
-import { stripSensitiveFromLog } from "../ai/privacy.js";
-import { CatalogService, loadFreshnessConfig } from "../domain/catalog.js";
-import { ContactService } from "../domain/contact.js";
-import { KnowledgeService } from "../domain/knowledge.js";
-import { LunaChatEngine, type EngineRuntimeOverrides } from "../domain/chatEngine.js";
-import type { ApprovedContactConfig, CatalogSnapshot, FreshnessConfig, KnowledgeDocument } from "../domain/types.js";
+import type { CatalogSnapshot } from "../contracts/index.js";
+import type { FreshnessConfig } from "../modules/catalog/index.js";
+import { createCatalog, loadFreshnessConfig, type CatalogService } from "../modules/catalog/index.js";
+import { LunaChatEngine, type EngineRuntimeOverrides } from "../modules/chat/index.js";
+import type { ApprovedContactConfig } from "../modules/contact/index.js";
+import { ContactService } from "../modules/contact/index.js";
+import { createConversations, type Conversations } from "../modules/conversation/index.js";
+import { createInteractions, type InteractionApi } from "../modules/interactions/index.js";
+import type { KnowledgeDocument } from "../modules/knowledge/index.js";
+import { KnowledgeService } from "../modules/knowledge/index.js";
+import { loadConfig, type AppConfig } from "../platform/config/index.js";
+import { getDatabase, type Database } from "../platform/db/index.js";
+import { createModelClient } from "../platform/llm/index.js";
+import { createRateLimiter, type RateLimits } from "../platform/rate-limit/index.js";
 
 export interface AppRuntime {
   config: AppConfig;
-  db: Database;
-  repo: LunaRepository;
+  databaseKind: Database["kind"];
+  close: Database["close"];
+  ping: Database["ping"];
+  cleanupExpiredDetailRecords(days: number, now?: Date): Promise<number>;
+  conversations: Conversations;
+  interactions: InteractionApi;
+  rateLimits: RateLimits;
   catalogService: CatalogService;
-  knowledgeService: KnowledgeService;
   contactService: ContactService;
-  llmClient: FptDeepSeekClient;
   engine: LunaChatEngine;
   overrides?: EngineRuntimeOverrides;
 }
 
-export async function createAppRuntime(options: {
-  config?: AppConfig;
-  db?: Database;
-  freshness?: FreshnessConfig;
-  fixtureSnapshot?: CatalogSnapshot;
-  knowledgeDocs?: KnowledgeDocument[];
-  contactConfig?: ApprovedContactConfig | null;
-  fetchImpl?: typeof fetch;
-  llmFetchImpl?: typeof fetch;
-  onOutgoingLlmPayload?: (payload: Record<string, unknown>) => void;
-  overrides?: EngineRuntimeOverrides;
-} = {}): Promise<AppRuntime> {
+export async function createAppRuntime(
+  options: {
+    config?: AppConfig;
+    db?: Database;
+    freshness?: FreshnessConfig;
+    fixtureSnapshot?: CatalogSnapshot;
+    knowledgeDocs?: KnowledgeDocument[];
+    contactConfig?: ApprovedContactConfig | null;
+    fetchImpl?: typeof fetch;
+    llmFetchImpl?: typeof fetch;
+    onOutgoingLlmPayload?: (payload: Record<string, unknown>) => void;
+    overrides?: EngineRuntimeOverrides;
+  } = {}
+): Promise<AppRuntime> {
   const config = options.config ?? loadConfig();
   const db = options.db ?? (await getDatabase(config));
-  const repo = new LunaRepository(db);
+  const conversations = createConversations(db);
+  const rateLimits = createRateLimiter(db);
+  const interactions = createInteractions(db, conversations);
   const freshness = options.freshness ?? loadFreshnessConfig(config.sourceFreshnessConfig);
 
-  const catalogService = new CatalogService(
+  const catalogService = createCatalog(
     config,
     freshness,
-    repo,
+    db,
     options.fetchImpl ?? fetch,
     options.fixtureSnapshot
   );
@@ -56,16 +67,15 @@ export async function createAppRuntime(options: {
       ? new ContactService(options.contactConfig, config.appEnv)
       : ContactService.fromSource(config.contactConfigSource, config.appEnv);
 
-  const llmClient = new FptDeepSeekClient({
+  const llmClient = createModelClient(db, {
     config,
-    repo,
     fetchImpl: options.llmFetchImpl ?? fetch,
     onOutgoingPayload: options.onOutgoingLlmPayload
   });
 
   const engine = new LunaChatEngine(
     config,
-    repo,
+    conversations,
     catalogService,
     knowledgeService,
     contactService,
@@ -74,12 +84,19 @@ export async function createAppRuntime(options: {
 
   return {
     config,
-    db,
-    repo,
+    databaseKind: db.kind,
+    close: () => db.close(),
+    ping: () => db.ping(),
+    async cleanupExpiredDetailRecords(days, now = new Date()) {
+      const count = await conversations.cleanupExpiredDetailRecords(days, now);
+      await rateLimits.cleanupWindows(now);
+      return count;
+    },
+    conversations,
+    interactions,
+    rateLimits,
     catalogService,
-    knowledgeService,
     contactService,
-    llmClient,
     engine,
     overrides: options.overrides
   };
@@ -99,66 +116,4 @@ export function getDefaultRuntime(): Promise<AppRuntime> {
 
 export function resetDefaultRuntime(): void {
   defaultRuntimePromise = null;
-}
-
-export function extractBearerToken(request: Request): string | null {
-  const auth = request.headers.get("Authorization") ?? "";
-  const match = /^Bearer\s+(\S+)$/i.exec(auth.trim());
-  return match?.[1] ?? null;
-}
-
-export function extractClientIp(request: Request): string {
-  const netlifyIp = request.headers.get("x-nf-client-connection-ip");
-  if (netlifyIp) return netlifyIp.trim();
-  const forwarded = request.headers.get("x-forwarded-for");
-  if (forwarded) return forwarded.split(",")[0]?.trim() || "unknown";
-  return "127.0.0.1";
-}
-
-export async function readBoundedJson(
-  request: Request,
-  maxBytes: number
-): Promise<{ ok: true; data: unknown } | { ok: false; status: number; code: string; message: string }> {
-  const contentLength = request.headers.get("content-length");
-  if (contentLength && Number.parseInt(contentLength, 10) > maxBytes) {
-    return {
-      ok: false,
-      status: 413,
-      code: "INVALID_REQUEST",
-      message: "Dữ liệu gửi lên vượt quá giới hạn 16 KB."
-    };
-  }
-  const buf = await request.arrayBuffer();
-  if (buf.byteLength > maxBytes) {
-    return {
-      ok: false,
-      status: 413,
-      code: "INVALID_REQUEST",
-      message: "Dữ liệu gửi lên vượt quá giới hạn 16 KB."
-    };
-  }
-  if (buf.byteLength === 0) {
-    return { ok: true, data: {} };
-  }
-  try {
-    const text = new TextDecoder("utf-8", { fatal: true }).decode(buf);
-    return { ok: true, data: JSON.parse(text) };
-  } catch {
-    return {
-      ok: false,
-      status: 400,
-      code: "INVALID_REQUEST",
-      message: "Nội dung JSON không hợp lệ."
-    };
-  }
-}
-
-export function logSafeEvent(event: string, fields: Record<string, unknown>): void {
-  if (process.env.NODE_ENV === "test" || process.env.APP_ENV === "test") return;
-  const payload = stripSensitiveFromLog({
-    ts: new Date().toISOString(),
-    event,
-    ...fields
-  });
-  console.log(JSON.stringify(payload));
 }

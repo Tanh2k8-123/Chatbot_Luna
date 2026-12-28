@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { loadConfig } from "../src/config/env.js";
-import { createPGliteDatabase, getDatabase, resetCachedDatabase, type Database } from "../src/db/database.js";
+import { loadConfig } from "../src/platform/config/index.js";
+import { createPGliteDatabase, getDatabase, resetCachedDatabase, type Database } from "../src/platform/db/index.js";
 import { createAppRuntime, resetDefaultRuntime, type AppRuntime } from "../src/server/runtime.js";
 import healthLiveFn from "../netlify/functions/health-live.js";
 import healthReadyFn from "../netlify/functions/health-ready.js";
@@ -14,8 +14,8 @@ import {
   createHealthReadyHandler,
   createSessionsCurrentHandler,
   createSessionsHandler
-} from "../src/server/handlers.js";
-import type { CatalogSnapshot } from "../src/domain/types.js";
+} from "../src/server/http/index.js";
+import type { CatalogSnapshot } from "../src/contracts/index.js";
 
 const G0_CATALOG = JSON.parse(
   readFileSync(path.resolve(process.cwd(), "backend/data/review/catalog.json"), "utf8")

@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import http from "node:http";
 import path from "node:path";
-import { loadConfig } from "../src/config/env.js";
+import { loadConfig } from "../src/platform/config/index.js";
 import { createAppRuntime, type AppRuntime } from "../src/server/runtime.js";
 import {
   createChatHandler,
@@ -12,7 +12,7 @@ import {
   createHealthReadyHandler,
   createSessionsCurrentHandler,
   createSessionsHandler
-} from "../src/server/handlers.js";
+} from "../src/server/http/index.js";
 
 const ROOT = process.cwd();
 const PORT_A = Number.parseInt(process.env.PORT_A || "4173", 10);
@@ -176,7 +176,7 @@ export async function startDualOriginServers(options: {
         new Promise<void>((resolve) => serverA.close(() => resolve())),
         new Promise<void>((resolve) => serverB.close(() => resolve()))
       ]);
-      await runtime.db.close();
+      await runtime.close();
     }
   };
 }
@@ -187,7 +187,7 @@ if (isCli) {
     .then(({ urlA, urlB, runtime }) => {
       console.log(`Site A (Demo Storefront): ${urlA}`);
       console.log(`Site B (Chatbot API):     ${urlB}`);
-      console.log(`DB engine: ${runtime.db.kind} | Catalog mode: ${runtime.config.catalogMode} | LLM enabled: ${runtime.config.llmEnabled}`);
+      console.log(`DB engine: ${runtime.databaseKind} | Catalog mode: ${runtime.config.catalogMode} | LLM enabled: ${runtime.config.llmEnabled}`);
     })
     .catch((err) => {
       console.error("Không thể khởi chạy máy chủ local:", err);

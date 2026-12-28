@@ -1,14 +1,13 @@
+import { isDeepStrictEqual } from "node:util";
+import { createHash } from "node:crypto";
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { loadConfig } from "../src/config/env.js";
-import { createPGliteDatabase, type Database } from "../src/db/database.js";
-import { generateSessionToken, hashSessionToken } from "../src/db/repository.js";
+import { loadConfig } from "../src/platform/config/index.js";
+import { createPGliteDatabase, type Database } from "../src/platform/db/index.js";
+import { generateSessionToken, hashSessionToken } from "../src/modules/conversation/index.js";
 import { createAppRuntime } from "../src/server/runtime.js";
-import type {
-  CatalogSnapshot,
-  ChatResponseBody,
-  KnowledgeDocument
-} from "../src/domain/types.js";
+import type { CatalogSnapshot, ChatResponseBody } from "../src/contracts/index.js";
+import type { KnowledgeDocument } from "../src/modules/knowledge/index.js";
 
 const ROOT = process.cwd();
 const G0_CATALOG = JSON.parse(
@@ -63,6 +62,7 @@ interface TurnRunLog {
   model_calls: number;
   model_retries: number;
   latency_ms: number;
+  contract_hash: string;
   mock_input_tokens: number;
   mock_output_tokens: number;
   failures: string[];
@@ -413,7 +413,7 @@ async function runCase(c: BenchmarkCase, mode: "m1" | "m2", db: Database): Promi
 
   const tok = generateSessionToken();
   const hash = hashSessionToken(tok, HMAC_KEY);
-  await rt.repo.createConversation(hash, 24, FIXED_NOW);
+  await rt.conversations.createConversation(hash, 24, FIXED_NOW);
 
   const turnLogs: TurnRunLog[] = [];
   const responses: ChatResponseBody[] = [];
@@ -445,7 +445,19 @@ async function runCase(c: BenchmarkCase, mode: "m1" | "m2", db: Database): Promi
     }
 
     const failures = evaluateTurn(mode, res, t.expect);
+    // Hash the synthetic response and persisted state, replacing generated IDs
+    // with their position in this conversation so references remain comparable.
+    const session = await rt.conversations.getActiveConversation(hash, FIXED_NOW);
+    const stable = JSON.stringify([res.body, session?.state, session?.state_version], (key, value) => {
+      if (key === "conversation_id" && value === session?.id) return "$session";
+      if (key === "turn_id" || key === "last_list_turn_id") {
+        const index = responses.findIndex((r) => r.turn_id === value);
+        if (index >= 0) return "$turn-" + index;
+      }
+      return value;
+    });
     turnLogs.push({
+      contract_hash: createHash("sha256").update(stable).digest("hex"),
       turn_index: i + 1,
       http_status: res.httpStatus,
       status: "status" in res.body ? res.body.status : "error",
@@ -616,6 +628,24 @@ async function main(): Promise<void> {
         }
       }
     }
+  }
+  const baseline = JSON.parse(readFileSync(path.join(ROOT, "evals/modular-baseline.json"), "utf8")) as Record<string, unknown>;
+  const missing = new Set(Object.keys(baseline));
+  for (const row of perCase) {
+    for (const mode of ["m1", "m2"] as const) {
+      for (const turn of row[mode].turns) {
+        const { turn_index, latency_ms, ...actual } = turn;
+        const key = [row.case_id, mode, turn_index].join("/");
+        if (!missing.delete(key) || !isDeepStrictEqual(baseline[key], actual)) {
+          console.error("Changed benchmark turn:", key, { expected: baseline[key], actual, latency_ms });
+          process.exitCode = 1;
+        }
+      }
+    }
+  }
+  if (missing.size) {
+    console.error("Missing benchmark turns:", [...missing]);
+    process.exitCode = 1;
   }
   if (!perCase.length || report.totals.regressed || report.totals.m1_critical_failures ||
       report.totals.m2_critical_failures) process.exitCode = 1;

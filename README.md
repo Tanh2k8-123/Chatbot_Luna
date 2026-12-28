@@ -1,5 +1,7 @@
 # Luna Chatbot MVP
 
+**Backend Modular Monolith** · [Sơ đồ, trách nhiệm từng module và kế hoạch chuyển đổi](docs/MODULAR_MONOLITH_PLAN.md) · [Quy tắc sửa mã và kiểm tra](docs/ARCHITECTURE_DECISIONS.md#3-modular-monolith)
+
 **Bản nâng cấp Single Agent** · [Hướng dẫn chạy thử, đối chứng M1/M2 và quay lui](docs/SINGLE_AGENT.md). Site Netlify `tanhchatbot` ưu tiên M2 khi đã bật DeepSeek qua FPT. Đặt `SINGLE_AGENT_ENABLED=false` để dùng M1. Chạy `npm run benchmark:m1-m2` để thử cả hai chế độ ngoại tuyến.
 
 Trợ lý tư vấn đèn học, đèn ngủ và phụ kiện cho website bán hàng **Luna** (`https://denhocluna.netlify.app`), triển khai theo mô hình **hai tài khoản Netlify độc lập**:
@@ -31,11 +33,14 @@ Xem thêm các quyết định điều chỉnh so với kế hoạch v3 gốc t�
 | Thư mục / Tệp | Vai trò |
 |---|---|
 | `netlify/functions/` | 8 Netlify Functions v2 của Site B: `sessions`, `sessions-current`, `chat`, `events`, `feedback`, `health-live`, `health-ready`, `contact-config` |
-| `src/config/env.ts` | Đọc và kiểm tra cấu hình server, ngân sách lượt (2 lượt model, 12 giây, 4 tra cứu, 2 song song) |
-| `src/db/` | Tầng PostgreSQL (`pg.Pool` cho Supabase; `@electric-sql/pglite` cho test/local khi chưa đặt `DATABASE_URL`) và repository giao dịch ngắn |
-| `src/domain/` | Chuẩn hóa catalog & freshness (`catalog.ts`), tri thức web đã duyệt (`knowledge.ts`), cấu hình Zalo (`contact.ts`), NLU tiếng Việt (`nlu.ts`), điều phối lượt chat (`chatEngine.ts`) |
-| `src/ai/` | Lọc PII/bí mật & HMAC fingerprint (`privacy.ts`), client FPT DeepSeek + Zod schema + circuit breaker (`fptClient.ts`) |
-| `src/server/` | CORS chặt (`cors.ts`), runtime và HTTP handlers (`runtime.ts`, `handlers.ts`) |
+| `src/server/` | `runtime.ts` nối các module. `http/` xử lý CORS, request, response và từng endpoint. |
+| `src/contracts/` | JSON API, trạng thái hội thoại và cấu trúc sản phẩm dùng chung |
+| `src/modules/chat/` | `handleTurn.ts` điều phối lượt. `understanding/` phân tích câu hỏi, `direct/` xử lý M1, `agent/` điều phối M2, `response/` kiểm chứng và dựng nội dung. |
+| `src/modules/conversation/` | Phiên, lượt, chống trùng, phát lại và thống kê thiếu dữ kiện trong giao dịch hoàn thành lượt |
+| `src/modules/interactions/` | Phản hồi, sự kiện và kiểm tra quyền hành động theo lượt |
+| `src/modules/catalog/` | Đọc feed, chuẩn hóa, xác minh độ mới, tìm kiếm và lưu snapshot |
+| `src/modules/knowledge/`, `src/modules/contact/` | Tài liệu đã duyệt và hành động liên hệ theo cấu hình |
+| `src/platform/` | Cấu hình, PostgreSQL, lọc dữ liệu riêng tư, FPT và hạn mức, giới hạn tần suất |
 | `frontend/widget/` | Mã nguồn widget tiếng Việt đồng bộ phong cách Luna (`luna-client.mjs`, `luna-widget.js`, `luna-widget.css`) |
 | `frontend/site-b/` | Trang kiểm tra sức khỏe tĩnh build vào `public/` của Site B |
 | `demo-site-a/` | Trang demo Site A riêng (không publish lên Site B) tái hiện `#sp/<id>`, `#pdOpts` và thanh mua hàng mobile để test 2 origin |

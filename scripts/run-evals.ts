@@ -1,8 +1,8 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
-import { loadConfig } from "../src/config/env.js";
-import { createPGliteDatabase } from "../src/db/database.js";
-import { generateSessionToken, hashSessionToken } from "../src/db/repository.js";
+import { loadConfig } from "../src/platform/config/index.js";
+import { createPGliteDatabase } from "../src/platform/db/index.js";
+import { generateSessionToken, hashSessionToken } from "../src/modules/conversation/index.js";
 import { createAppRuntime } from "../src/server/runtime.js";
 import {
   createChatHandler,
@@ -10,14 +10,10 @@ import {
   createFeedbackHandler,
   createSessionsCurrentHandler,
   createSessionsHandler
-} from "../src/server/handlers.js";
-import type {
-  ApprovedContactConfig,
-  CatalogSnapshot,
-  ChatResponseBody,
-  KnowledgeDocument,
-  Variant
-} from "../src/domain/types.js";
+} from "../src/server/http/index.js";
+import type { ApprovedContactConfig } from "../src/modules/contact/index.js";
+import type { CatalogSnapshot, ChatResponseBody, Variant } from "../src/contracts/index.js";
+import type { KnowledgeDocument } from "../src/modules/knowledge/index.js";
 
 const ROOT = process.cwd();
 const G0_CATALOG = JSON.parse(
@@ -229,7 +225,7 @@ async function runOd24(odRaw: { fixture: OdFixtureRaw; cases: OdCase[] }): Promi
 
       const tok = generateSessionToken();
       const hash = hashSessionToken(tok, config.payloadHmacKey);
-      await runtime.repo.createConversation(hash, 24, new Date(merged.now));
+      await runtime.conversations.createConversation(hash, 24, new Date(merged.now));
 
       const failures: string[] = [];
       let totalCalls = 0;
@@ -354,7 +350,7 @@ async function runV316(
         });
         const tok = generateSessionToken();
         const hash = hashSessionToken(tok, baseCfg.payloadHmacKey);
-        await rt.repo.createConversation(hash, 24, now);
+        await rt.conversations.createConversation(hash, 24, now);
         const r = await rt.engine.handleTurn({
           tokenHash: hash,
           requestId: "v3-01",
@@ -383,7 +379,7 @@ async function runV316(
         });
         const tok = generateSessionToken();
         const hash = hashSessionToken(tok, baseCfg.payloadHmacKey);
-        await rt.repo.createConversation(hash, 24, now);
+        await rt.conversations.createConversation(hash, 24, now);
         const r = await rt.engine.handleTurn({
           tokenHash: hash,
           requestId: "v3-03",
@@ -410,7 +406,7 @@ async function runV316(
         });
         const tok = generateSessionToken();
         const hash = hashSessionToken(tok, baseCfg.payloadHmacKey);
-        await rt.repo.createConversation(hash, 24, now);
+        await rt.conversations.createConversation(hash, 24, now);
         const r = await rt.engine.handleTurn({
           tokenHash: hash,
           requestId: "v3-04",
@@ -494,7 +490,7 @@ async function runV316(
         });
         const tok = generateSessionToken();
         const hash = hashSessionToken(tok, baseCfg.payloadHmacKey);
-        await rt.repo.createConversation(hash, 24, now);
+        await rt.conversations.createConversation(hash, 24, now);
         // Turn 1: list A-S, A-R (allowSameProductVariants via compare)
         const r1 = await rt.engine.handleTurn({
           tokenHash: hash,
@@ -525,7 +521,7 @@ async function runV316(
         // New independent session cannot see old list turn!
         const tok2 = generateSessionToken();
         const hash2 = hashSessionToken(tok2, baseCfg.payloadHmacKey);
-        await rt.repo.createConversation(hash2, 24, now);
+        await rt.conversations.createConversation(hash2, 24, now);
         const rNewTab = await rt.engine.handleTurn({
           tokenHash: hash2,
           requestId: "v3-07-3",
@@ -550,7 +546,7 @@ async function runV316(
         });
         const tok = generateSessionToken();
         const hash = hashSessionToken(tok, baseCfg.payloadHmacKey);
-        await rt.repo.createConversation(hash, 24, now);
+        await rt.conversations.createConversation(hash, 24, now);
         const r = await rt.engine.handleTurn({
           tokenHash: hash,
           requestId: "v3-08",
@@ -573,7 +569,7 @@ async function runV316(
         });
         const tok = generateSessionToken();
         const hash = hashSessionToken(tok, baseCfg.payloadHmacKey);
-        await rt.repo.createConversation(hash, 24, now);
+        await rt.conversations.createConversation(hash, 24, now);
         const r = await rt.engine.handleTurn({
           tokenHash: hash,
           requestId: "v3-09",
@@ -621,7 +617,7 @@ async function runV316(
         });
         const tok = generateSessionToken();
         const hash = hashSessionToken(tok, baseCfg.payloadHmacKey);
-        await rt.repo.createConversation(hash, 24, now);
+        await rt.conversations.createConversation(hash, 24, now);
         const r = await rt.engine.handleTurn({
           tokenHash: hash,
           requestId: "v3-10",
@@ -672,7 +668,7 @@ async function runV316(
         });
         const tok = generateSessionToken();
         const hash = hashSessionToken(tok, baseCfg.payloadHmacKey);
-        await rt.repo.createConversation(hash, 24, now);
+        await rt.conversations.createConversation(hash, 24, now);
         const r = await rt.engine.handleTurn({
           tokenHash: hash,
           requestId: "v3-11",
@@ -697,7 +693,7 @@ async function runV316(
         });
         const tok = generateSessionToken();
         const hash = hashSessionToken(tok, baseCfg.payloadHmacKey);
-        await rt.repo.createConversation(hash, 24, now);
+        await rt.conversations.createConversation(hash, 24, now);
         const r = await rt.engine.handleTurn({
           tokenHash: hash,
           requestId: "v3-12",
@@ -736,7 +732,7 @@ async function runV316(
         });
         const tok = generateSessionToken();
         const hash = hashSessionToken(tok, baseCfg.payloadHmacKey);
-        await rt.repo.createConversation(hash, 24, now);
+        await rt.conversations.createConversation(hash, 24, now);
         const r = await rt.engine.handleTurn({
           tokenHash: hash,
           requestId: "v3-13",
@@ -785,7 +781,7 @@ async function runV316(
         });
         const tok = generateSessionToken();
         const hash = hashSessionToken(tok, baseCfg.payloadHmacKey);
-        await rt.repo.createConversation(hash, 24, now);
+        await rt.conversations.createConversation(hash, 24, now);
         const r = await rt.engine.handleTurn({
           tokenHash: hash,
           requestId: "v3-14",
@@ -808,7 +804,7 @@ async function runV316(
         });
         const tok = generateSessionToken();
         const hash = hashSessionToken(tok, baseCfg.payloadHmacKey);
-        await rt.repo.createConversation(hash, 24, now);
+        await rt.conversations.createConversation(hash, 24, now);
         const r = await rt.engine.handleTurn({
           tokenHash: hash,
           requestId: "v3-15",
@@ -856,7 +852,7 @@ async function runV316(
         });
         const tok = generateSessionToken();
         const hash = hashSessionToken(tok, baseCfg.payloadHmacKey);
-        await rt.repo.createConversation(hash, 24, now);
+        await rt.conversations.createConversation(hash, 24, now);
         const r1 = await rt.engine.handleTurn({
           tokenHash: hash,
           requestId: "v3-16-1",
@@ -1089,7 +1085,7 @@ async function runCustomSuite(
           });
           const tok = generateSessionToken();
           const hash = hashSessionToken(tok, baseCfg.payloadHmacKey);
-          await rtRecover.repo.createConversation(hash, 24, now);
+          await rtRecover.conversations.createConversation(hash, 24, now);
           const r1 = await rtRecover.engine.handleTurn({
             tokenHash: hash,
             requestId: "rel-08-1",
@@ -1120,12 +1116,12 @@ async function runCustomSuite(
       } else {
         const tok = generateSessionToken();
         const hash = hashSessionToken(tok, baseCfg.payloadHmacKey);
-        await rt.repo.createConversation(hash, 24, now);
+        await rt.conversations.createConversation(hash, 24, now);
         const turnResponses: ChatResponseBody[] = [];
 
         const gapsBefore =
           c.special === "stale_catalog_no_gap_log"
-            ? (await rt.repo.getKnowledgeGapsSummary()).length
+            ? (await rt.conversations.getKnowledgeGapsSummary()).length
             : 0;
 
         for (let idx = 0; idx < c.turns.length; idx++) {
@@ -1288,7 +1284,7 @@ async function runCustomSuite(
         }
 
         if (c.special === "stale_catalog_no_gap_log") {
-          const gapsAfter = (await rt.repo.getKnowledgeGapsSummary()).length;
+          const gapsAfter = (await rt.conversations.getKnowledgeGapsSummary()).length;
           if (gapsAfter !== gapsBefore) {
             failures.push("503 CATALOG_UNAVAILABLE mistakenly logged to knowledge_gaps_daily");
           }

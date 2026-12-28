@@ -1,6 +1,6 @@
-import { loadConfig } from "../../src/config/env.js";
-import { withLunaCors } from "../../src/server/cors.js";
-import { createHealthReadyHandler } from "../../src/server/handlers.js";
+import { loadConfig } from "../../src/platform/config/index.js";
+import { withLunaCors } from "../../src/server/http/cors.js";
+import { createHealthReadyHandler } from "../../src/server/http/index.js";
 import { getDefaultRuntime } from "../../src/server/runtime.js";
 
 export default async (request: Request): Promise<Response> => {

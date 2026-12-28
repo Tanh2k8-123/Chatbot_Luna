@@ -1,20 +1,17 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { loadConfig } from "../src/config/env.js";
-import { createPGliteDatabase, type Database } from "../src/db/database.js";
-import { generateSessionToken, hashSessionToken } from "../src/db/repository.js";
-import { CatalogService } from "../src/domain/catalog.js";
-import { KnowledgeService } from "../src/domain/knowledge.js";
-import { ReadOnlyToolExecutor } from "../src/domain/tools.js";
-import { TurnContext } from "../src/domain/turnContext.js";
+import { loadConfig } from "../src/platform/config/index.js";
+import { createPGliteDatabase, type Database } from "../src/platform/db/index.js";
+import { generateSessionToken, hashSessionToken } from "../src/modules/conversation/index.js";
+import { createCatalog } from "../src/modules/catalog/index.js";
+import { KnowledgeService } from "../src/modules/knowledge/index.js";
+import { ReadOnlyToolExecutor } from "../src/modules/chat/tools/readOnly.js";
+import { TurnContext } from "../src/modules/chat/context/turnContext.js";
 import { createAppRuntime } from "../src/server/runtime.js";
-import type {
-  CatalogSnapshot,
-  ChatResponseBody,
-  FreshnessConfig,
-  KnowledgeDocument
-} from "../src/domain/types.js";
+import type { CatalogSnapshot, ChatResponseBody } from "../src/contracts/index.js";
+import type { FreshnessConfig } from "../src/modules/catalog/index.js";
+import type { KnowledgeDocument } from "../src/modules/knowledge/index.js";
 
 const G0_CATALOG = JSON.parse(
   readFileSync(path.resolve(process.cwd(), "backend/data/review/catalog.json"), "utf8")
@@ -134,7 +131,7 @@ describe("Phase 1 Deep Tests — Boundaries, Tool Coalescing/Parallelism, Vietna
     const runOne = async (msg: string, id: string) => {
       const tok = generateSessionToken();
       const hash = hashSessionToken(tok, TEST_HMAC);
-      await rt.repo.createConversation(hash, 24, FIXED_NOW);
+      await rt.conversations.createConversation(hash, 24, FIXED_NOW);
       const res = await rt.engine.handleTurn({
         tokenHash: hash,
         requestId: `req-${id}`,
@@ -217,7 +214,7 @@ describe("Phase 1 Deep Tests — Boundaries, Tool Coalescing/Parallelism, Vietna
       policies: { mode: "approved_web_only" },
       contact: { mode: "disabled" }
     };
-    const catalogService = new CatalogService(config, freshness, undefined, liveFetch);
+    const catalogService = createCatalog(config, freshness, undefined, liveFetch);
     const ks = new KnowledgeService([]);
 
     // Turn 1: 4 distinct catalog tool calls executed via batch
@@ -416,7 +413,7 @@ describe("Phase 1 Deep Tests — Boundaries, Tool Coalescing/Parallelism, Vietna
 
     const tok = generateSessionToken();
     const hash = hashSessionToken(tok, TEST_HMAC);
-    await rt.repo.createConversation(hash, 24, FIXED_NOW);
+    await rt.conversations.createConversation(hash, 24, FIXED_NOW);
 
     // 1. Diacritic-free require remote -> then "khong can remote" (unrequire: allows both remote & non-remote!)
     const r1 = await rt.engine.handleTurn({
@@ -530,7 +527,7 @@ describe("Phase 1 Deep Tests — Boundaries, Tool Coalescing/Parallelism, Vietna
 
     const tok = generateSessionToken();
     const hash = hashSessionToken(tok, TEST_HMAC);
-    const conv = await rt.repo.createConversation(hash, 24, FIXED_NOW);
+    const conv = await rt.conversations.createConversation(hash, 24, FIXED_NOW);
 
     // Start Turn 1 (blocks on slowFetch while turn is pending in DB)
     const p1 = rt.engine.handleTurn({

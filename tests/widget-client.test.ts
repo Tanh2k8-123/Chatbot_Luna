@@ -6,7 +6,7 @@ import {
   readPageContext,
   slugifyOptionLabel
 } from "../frontend/widget/luna-client.mjs";
-import type { CatalogSnapshot } from "../src/domain/types.js";
+import type { CatalogSnapshot } from "../src/contracts/index.js";
 
 const G0_CATALOG = JSON.parse(
   readFileSync(path.resolve(process.cwd(), "backend/data/review/catalog.json"), "utf8")

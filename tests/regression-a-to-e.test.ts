@@ -1,16 +1,12 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { loadConfig } from "../src/config/env.js";
-import { createPGliteDatabase, type Database } from "../src/db/database.js";
-import { generateSessionToken, hashSessionToken } from "../src/db/repository.js";
+import { loadConfig } from "../src/platform/config/index.js";
+import { createPGliteDatabase, type Database } from "../src/platform/db/index.js";
+import { generateSessionToken, hashSessionToken } from "../src/modules/conversation/index.js";
 import { createAppRuntime } from "../src/server/runtime.js";
-import { parseOrdinalReferences } from "../src/domain/referenceResolver.js";
-import type {
-  CatalogSnapshot,
-  ChatResponseBody,
-  ConversationState
-} from "../src/domain/types.js";
+import { parseOrdinalReferences } from "../src/modules/chat/understanding/referenceResolver.js";
+import type { CatalogSnapshot, ChatResponseBody, ConversationState } from "../src/contracts/index.js";
 
 const G0_CATALOG = JSON.parse(
   readFileSync(path.resolve(process.cwd(), "backend/data/review/catalog.json"), "utf8")
@@ -64,7 +60,7 @@ describe("Phase 0–1 Regression Suite A–E (groundedness, references, state me
 
       const tok = generateSessionToken();
       const hash = hashSessionToken(tok, TEST_HMAC);
-      const conv = await rt.repo.createConversation(hash, 24, FIXED_NOW);
+      const conv = await rt.conversations.createConversation(hash, 24, FIXED_NOW);
 
       // Turn 1
       const r1 = await rt.engine.handleTurn({
@@ -183,7 +179,7 @@ describe("Phase 0–1 Regression Suite A–E (groundedness, references, state me
 
       const tok = generateSessionToken();
       const hash = hashSessionToken(tok, TEST_HMAC);
-      await rt.repo.createConversation(hash, 24, FIXED_NOW);
+      await rt.conversations.createConversation(hash, 24, FIXED_NOW);
 
       const r1 = await rt.engine.handleTurn({
         tokenHash: hash,
@@ -231,7 +227,7 @@ describe("Phase 0–1 Regression Suite A–E (groundedness, references, state me
         });
         const tok = generateSessionToken();
         const hash = hashSessionToken(tok, TEST_HMAC);
-        await rt.repo.createConversation(hash, 24, FIXED_NOW);
+        await rt.conversations.createConversation(hash, 24, FIXED_NOW);
         const r1 = await rt.engine.handleTurn({
           tokenHash: hash,
           requestId: `req-init-${tok.slice(-6)}`,
@@ -333,7 +329,7 @@ describe("Phase 0–1 Regression Suite A–E (groundedness, references, state me
         const { rt, turn1 } = await runSessionWithList(structuredClone(G0_CATALOG));
         const tok2 = generateSessionToken();
         const hash2 = hashSessionToken(tok2, TEST_HMAC);
-        await rt.repo.createConversation(hash2, 24, FIXED_NOW);
+        await rt.conversations.createConversation(hash2, 24, FIXED_NOW);
         const r = await rt.engine.handleTurn({
           tokenHash: hash2,
           requestId: "req-a3-cross",
@@ -469,7 +465,7 @@ describe("Phase 0–1 Regression Suite A–E (groundedness, references, state me
 
         const tok = generateSessionToken();
         const hash = hashSessionToken(tok, TEST_HMAC);
-        await rt.repo.createConversation(hash, 24, FIXED_NOW);
+        await rt.conversations.createConversation(hash, 24, FIXED_NOW);
 
         const res = await rt.engine.handleTurn({
           tokenHash: hash,
@@ -516,7 +512,7 @@ describe("Phase 0–1 Regression Suite A–E (groundedness, references, state me
 
       const tok = generateSessionToken();
       const hash = hashSessionToken(tok, TEST_HMAC);
-      const conv = await rt.repo.createConversation(hash, 24, FIXED_NOW);
+      const conv = await rt.conversations.createConversation(hash, 24, FIXED_NOW);
 
       const r1 = await rt.engine.handleTurn({
         tokenHash: hash,
@@ -581,7 +577,7 @@ describe("Phase 0–1 Regression Suite A–E (groundedness, references, state me
       {
         const tok = generateSessionToken();
         const hash = hashSessionToken(tok, TEST_HMAC);
-        const conv = await rt.repo.createConversation(hash, 24, FIXED_NOW);
+        const conv = await rt.conversations.createConversation(hash, 24, FIXED_NOW);
         const r = await rt.engine.handleTurn({
           tokenHash: hash,
           requestId: "req-c2-both",
@@ -604,7 +600,7 @@ describe("Phase 0–1 Regression Suite A–E (groundedness, references, state me
       {
         const tok = generateSessionToken();
         const hash = hashSessionToken(tok, TEST_HMAC);
-        const conv = await rt.repo.createConversation(hash, 24, FIXED_NOW);
+        const conv = await rt.conversations.createConversation(hash, 24, FIXED_NOW);
 
         await rt.engine.handleTurn({
           tokenHash: hash,
@@ -660,7 +656,7 @@ describe("Phase 0–1 Regression Suite A–E (groundedness, references, state me
       {
         const tok = generateSessionToken();
         const hash = hashSessionToken(tok, TEST_HMAC);
-        await rt.repo.createConversation(hash, 24, FIXED_NOW);
+        await rt.conversations.createConversation(hash, 24, FIXED_NOW);
         const rContra = await rt.engine.handleTurn({
           tokenHash: hash,
           requestId: "req-c2-contra",
@@ -702,7 +698,7 @@ describe("Phase 0–1 Regression Suite A–E (groundedness, references, state me
       for (let i = 0; i < prompts.length; i++) {
         const tok = generateSessionToken();
         const hash = hashSessionToken(tok, TEST_HMAC);
-        const conv = await rt.repo.createConversation(hash, 24, FIXED_NOW);
+        const conv = await rt.conversations.createConversation(hash, 24, FIXED_NOW);
         const res = await rt.engine.handleTurn({
           tokenHash: hash,
           requestId: `req-d1-${i}`,
@@ -739,7 +735,7 @@ describe("Phase 0–1 Regression Suite A–E (groundedness, references, state me
         });
         const tok = generateSessionToken();
         const hash = hashSessionToken(tok, TEST_HMAC);
-        const conv = await rt.repo.createConversation(hash, 24, FIXED_NOW);
+        const conv = await rt.conversations.createConversation(hash, 24, FIXED_NOW);
 
         const r1 = await rt.engine.handleTurn({
           tokenHash: hash,
@@ -866,7 +862,7 @@ describe("Phase 0–1 Regression Suite A–E (groundedness, references, state me
         // Require in_stock -> ONLY P1:remote returned (P2 out_of_stock excluded, P3 unknown excluded)
         const tokA = generateSessionToken();
         const hashA = hashSessionToken(tokA, TEST_HMAC);
-        await rt.repo.createConversation(hashA, 24, FIXED_NOW);
+        await rt.conversations.createConversation(hashA, 24, FIXED_NOW);
         const rIn = await rt.engine.handleTurn({
           tokenHash: hashA,
           requestId: "req-d2-syn-in",
@@ -883,7 +879,7 @@ describe("Phase 0–1 Regression Suite A–E (groundedness, references, state me
         // Not requiring in_stock -> P3 (unknown) and P1 (in_stock) allowed, P2 (out_of_stock) excluded
         const tokB = generateSessionToken();
         const hashB = hashSessionToken(tokB, TEST_HMAC);
-        await rt.repo.createConversation(hashB, 24, FIXED_NOW);
+        await rt.conversations.createConversation(hashB, 24, FIXED_NOW);
         const rAny = await rt.engine.handleTurn({
           tokenHash: hashB,
           requestId: "req-d2-syn-any",
@@ -959,7 +955,7 @@ describe("Phase 0–1 Regression Suite A–E (groundedness, references, state me
 
         const tok = generateSessionToken();
         const hash = hashSessionToken(tok, TEST_HMAC);
-        await rt.repo.createConversation(hash, 24, FIXED_NOW);
+        await rt.conversations.createConversation(hash, 24, FIXED_NOW);
 
         const res = await rt.engine.handleTurn({
           tokenHash: hash,

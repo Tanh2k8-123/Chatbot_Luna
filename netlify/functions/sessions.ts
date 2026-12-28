@@ -1,4 +1,4 @@
-import { createSessionsHandler } from "../../src/server/handlers.js";
+import { createSessionsHandler } from "../../src/server/http/index.js";
 import { getDefaultRuntime } from "../../src/server/runtime.js";
 
 export default async (request: Request): Promise<Response> => {

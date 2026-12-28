@@ -19,9 +19,11 @@
     "test:unit": "vitest run",
     "test:evals": "tsx scripts/run-evals.ts",
     "benchmark:m1-m2": "tsx scripts/benchmark-m1-m2.ts",
+    "test:bundles": "python tests/function_bundles.py",
     "test:e2e": "python tests/e2e/run_playwright_e2e.py",
     "test": "npm run test:g0:py && npm run test:g0:node && npm run test:unit && npm run test:evals",
-    "verify": "npm run typecheck && npm run lint && npm run build && npm run test"
+    "check:boundaries": "tsx scripts/check-boundaries.ts",
+    "verify": "npm run check:boundaries && npm run typecheck && npm run lint && npm run build && npm run test"
   },
   "dependencies": {
     "pg": "^8.16.0",
@@ -31,6 +33,7 @@
     "@electric-sql/pglite": "^0.3.3",
     "@eslint/js": "^9.25.0",
     "@netlify/functions": "^4.1.0",
+    "@netlify/zip-it-and-ship-it": "14.7.1",
     "@types/node": "^22.15.0",
     "@types/pg": "^8.15.0",
     "esbuild": "^0.25.0",

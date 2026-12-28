@@ -39,6 +39,9 @@ jobs:
       - name: Install Python G0 dependencies
         run: python -m pip install -r backend/requirements.txt
 
+      - name: Check module boundaries
+        run: npm run check:boundaries
+
       - name: Typecheck
         run: npm run typecheck
 
@@ -47,6 +50,9 @@ jobs:
 
       - name: Build Site B public & Site A embed bundle
         run: npm run build
+
+      - name: Package and inspect all Netlify Functions
+        run: npm run test:bundles
 
       - name: Run G0 Python & Node tests
         run: |

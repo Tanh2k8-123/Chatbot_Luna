@@ -1,20 +1,22 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { loadConfig } from "../src/config/env.js";
-import { createPGliteDatabase } from "../src/db/database.js";
-import { LunaRepository } from "../src/db/repository.js";
+import { loadConfig } from "../src/platform/config/index.js";
+import { createPGliteDatabase } from "../src/platform/db/index.js";
+import { CatalogSnapshots } from "../src/modules/catalog/repository.js";
 import {
-  CatalogService,
+  createCatalog,
   getProductDetails,
   normalizeCatalogFeed,
   normalizeVariant,
   searchProducts,
   slugifyOption
-} from "../src/domain/catalog.js";
-import { ContactService } from "../src/domain/contact.js";
-import { KnowledgeService } from "../src/domain/knowledge.js";
-import type { CatalogSnapshot, FreshnessConfig, KnowledgeDocument } from "../src/domain/types.js";
+} from "../src/modules/catalog/index.js";
+import { ContactService } from "../src/modules/contact/index.js";
+import { KnowledgeService } from "../src/modules/knowledge/index.js";
+import type { CatalogSnapshot } from "../src/contracts/index.js";
+import type { FreshnessConfig } from "../src/modules/catalog/index.js";
+import type { KnowledgeDocument } from "../src/modules/knowledge/index.js";
 
 const G0_CATALOG = JSON.parse(
   readFileSync(path.resolve(process.cwd(), "backend/data/review/catalog.json"), "utf8")
@@ -111,7 +113,7 @@ describe("Catalog normalization, G0 parity & freshness", () => {
 
   it("respects freshness.json: fails closed on refresh_per_turn timeout and saves atomic snapshot in PostgreSQL", async () => {
     const db = await createPGliteDatabase(":memory:");
-    const repo = new LunaRepository(db);
+    const repo = new CatalogSnapshots(db);
     const config = loadConfig({
       APP_ENV: "test",
       CATALOG_MODE: "live"
@@ -127,7 +129,7 @@ describe("Catalog normalization, G0 parity & freshness", () => {
     const failingFetch: typeof fetch = async () => {
       throw Object.assign(new Error("Timed out"), { name: "TimeoutError" });
     };
-    const svcFail = new CatalogService(config, freshness, repo, failingFetch);
+    const svcFail = createCatalog(config, freshness, db, failingFetch);
     const failedRes = await svcFail.getSnapshot({ timeoutMs: 200 });
     expect(failedRes.ok).toBe(false);
 
@@ -145,7 +147,7 @@ describe("Catalog normalization, G0 parity & freshness", () => {
           }
         ]
       });
-    const svcOk = new CatalogService(config, freshness, repo, okFetch);
+    const svcOk = createCatalog(config, freshness, db, okFetch);
     const okRes = await svcOk.getSnapshot({ timeoutMs: 1000 });
     expect(okRes.ok).toBe(true);
     if (okRes.ok) {

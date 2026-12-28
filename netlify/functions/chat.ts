@@ -1,4 +1,4 @@
-import { createChatHandler } from "../../src/server/handlers.js";
+import { createChatHandler } from "../../src/server/http/index.js";
 import { getDefaultRuntime } from "../../src/server/runtime.js";
 
 export default async (request: Request): Promise<Response> => {
