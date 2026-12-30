@@ -176,18 +176,13 @@ npm run catalog:sync
 
 4. **Không** thêm quy tắc proxy `200` trong `_redirects` của Site A để gọi Site B. Không chỉnh sửa giỏ hàng hay nút đặt hàng của Site A.
 
-### Triển khai Site B trên tài khoản Netlify B
+### Phát hành Site B qua GitHub Actions
 
-1. Tạo site mới trên **tài khoản Netlify B**, kết nối repo `Chatbot_Luna` (sau khi PR được chủ sở hữu duyệt merge).
-2. Cấu hình build lấy tự động từ [netlify.toml](netlify.toml):
-   - Build command: `npm run build`
-   - Publish directory: `public` (chỉ chứa trang trạng thái và asset đã build — tuyệt đối không publish `src/`, `backend/`, `data/review/`, `.env`)
-   - Functions directory: `netlify/functions`
-3. Khai báo đầy đủ biến môi trường phía server trên Netlify B (`APP_ENV=production`, `DATABASE_URL`, `PAYLOAD_HMAC_KEY`, `ALLOWED_ORIGINS=https://denhocluna.netlify.app`, `LLM_ENABLED=false` ban đầu).
-4. Xác minh sau deploy:
-   - `GET https://<site-b>.netlify.app/.netlify/functions/health-live` → `200 {"status":"ok"}`
-   - `GET https://<site-b>.netlify.app/.netlify/functions/health-ready` → `200 {"status":"ready",...}`
-   - Kiểm tra Network trên Site A thấy `OPTIONS` (204) và `POST` trả JSON kèm `Access-Control-Allow-Origin: https://denhocluna.netlify.app`, `Cache-Control: private, no-store`, không có `LLM_API_KEY` ở trình duyệt.
+Mở PR vào `main` và chờ hai kiểm tra bắt buộc **Luna offline checks** và **Luna browser checks**. Sau khi merge, [GitHub Actions](https://github.com/Tanh2k8-123/Chatbot_Luna/actions/workflows/ci.yml) kiểm tra lại đúng commit trên `main`. Khi `CD_ENABLED=true`, workflow tải tài nguyên đã kiểm tra và đóng gói tám Functions từ cùng commit để phát hành lên Site B.
+
+- [Phiên bản đang phục vụ](https://tanhchatbot.netlify.app/version.json) cần khớp SHA ở Job Summary. [Health](https://tanhchatbot.netlify.app/health/ready) xác nhận DB và cấu hình chat.
+- Để Netlify ở **Stopped builds**. Giữ biến runtime trên Netlify và chỉ cấp secret triển khai cho Environment `production` trên GitHub.
+- Khi gặp sự cố, làm theo [hướng dẫn phát hành và quay lui](docs/CD_RUNBOOK.md). Không bật song song Git builds và GitHub CD.
 
 ---
 
@@ -198,7 +193,7 @@ npm run catalog:sync
 | Lỗi FPT / vượt hạn mức AI | Đặt `LLM_ENABLED=false` trên Netlify B → luồng tra cứu trực tiếp 0-LLM và thẻ liên hệ (nếu bật) vẫn hoạt động bình thường |
 | Sai giá hoặc lỗi nguồn catalog | Đặt `CHAT_ENABLED=false` trên Netlify B hoặc cô lập nguồn; `freshness.json` fail-closed sẵn sẽ tự ngừng báo giá lỗi |
 | Cần tắt widget trên Site A ngay | Đổi `<meta name="luna-chat-enabled" content="false">` trên Site A (không ảnh hưởng giỏ hàng/checkout) |
-| Rollback code Site B | Dùng tính năng **Publish previous deploy** trên Netlify B |
+| Rollback code Site B | Tắt CD, đối chiếu ID rồi [khôi phục bản tốt đã xác minh](docs/CD_RUNBOOK.md) |
 | Rollback DB | Không xóa cột tương thích ngược trong migration; dùng Point-in-Time Recovery / Backup của Supabase khi cần khôi phục dữ liệu |
 
 ---
