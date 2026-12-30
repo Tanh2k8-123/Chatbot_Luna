@@ -1,4 +1,4 @@
-name: Luna Chatbot Offline CI
+name: Luna CI and production CD
 
 on:
   push:
@@ -11,7 +11,11 @@ permissions:
 
 jobs:
   verify-offline:
-    name: Typecheck, Lint, Build, G0 & 100-Case Eval (Offline)
+    name: Luna offline checks
+    timeout-minutes: 15
+    outputs:
+      digest: ${{ steps.seal.outputs.digest }}
+      artifact: ${{ steps.upload.outputs.artifact-id }}
     runs-on: ubuntu-latest
     env:
       APP_ENV: test
@@ -20,16 +24,18 @@ jobs:
       CATALOG_MODE: fixture
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Setup Node.js 22
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: "22"
           cache: npm
 
       - name: Setup Python 3.12
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.12"
 
@@ -68,6 +74,9 @@ jobs:
       - name: Compare M1 and M2 with offline fixtures
         run: npm run benchmark:m1-m2
 
+      - name: Test release gates and smoke scenarios without credentials
+        run: npm run test:cd
+
       - name: Verify no forbidden files leaked into public/
         run: |
           test ! -e public/.env
@@ -77,3 +86,87 @@ jobs:
           test -f public/index.html
           test -f public/widget/luna-widget.js
           test -f public/widget/luna-widget.css
+      - name: Seal static files and version
+        id: seal
+        run: node scripts/cd/artifact.mjs
+
+      - name: Upload verified static files
+        id: upload
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: luna-public-${{ github.sha }}-${{ github.run_attempt }}
+          retention-days: 7
+          if-no-files-found: error
+          path: |
+            public/
+            release-manifest.json
+
+  e2e:
+    name: Luna browser checks
+    # Playwright 1.60 has no Chromium dependency map for Ubuntu 26.04.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+          cache: npm
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - run: npm ci
+      - name: Install Chromium for Playwright
+        run: |
+          python -m pip install playwright==1.60.0
+          python -m playwright install --with-deps chromium
+      - run: npm run build
+      - run: npm run test:e2e
+
+  deploy-production:
+    name: Luna production
+    needs: [verify-offline, e2e]
+    if: >-
+      github.event_name == 'push' &&
+      github.ref == 'refs/heads/main' &&
+      github.repository == 'Tanh2k8-123/Chatbot_Luna' &&
+      vars.CD_ENABLED == 'true'
+    environment:
+      name: production
+      url: https://tanhchatbot.netlify.app
+    concurrency:
+      group: luna-site-b-production
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+          package-manager-cache: false
+      - name: Install locked function and deployment dependencies
+        run: |
+          npm ci --ignore-scripts
+          npm ci --prefix .github/netlify --ignore-scripts
+      - name: Require verified artifact
+        env:
+          ID: ${{ needs.verify-offline.outputs.artifact }}
+        run: '[[ "$ID" =~ ^[0-9]+$ ]]'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.verify-offline.outputs.artifact }}
+          merge-multiple: true
+      - name: Publish, verify production identity and run smoke tests
+        env:
+          CD_ENABLED: ${{ vars.CD_ENABLED }}
+          NETLIFY_SITE_ID: ${{ vars.NETLIFY_SITE_ID }}
+          NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT_DIGEST: ${{ needs.verify-offline.outputs.digest }}
+        run: node scripts/cd/deploy.mjs
