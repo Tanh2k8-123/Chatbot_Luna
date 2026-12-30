@@ -24,7 +24,7 @@ resource "grafana_rule_group" "luna" {
       is_paused      = !(rule.value.logs ? var.enable_log_alerts : var.enable_alerts)
       no_data_state  = "KeepLast"
       exec_err_state = "Error"
-      keep_firing_for = contains(keys(local.uptime), rule.key) ? "5m" : (
+      keep_firing_for = contains(keys(local.uptime), rule.key) ? "0s" : (
         contains(["auth", "release", "logs", "usage"], rule.key) || contains(keys(local.limits), rule.key) ? "0s" : "10m"
       )
       labels = { service = "luna-chatbot", env = "production", severity = rule.value.level, incident = rule.key }

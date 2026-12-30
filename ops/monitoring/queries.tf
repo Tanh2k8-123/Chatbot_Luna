@@ -53,10 +53,14 @@ locals {
     "${pair[0]}_${pair[1]}" => ["P2", "Hạn mức ${pair[0]} đạt ${pair[1]}%", "max(last_over_time(${local.today} | ${pair[0]}!=\"\" | unwrap ${pair[0]} | __error__=\"\" [24h]) by (day)) >= bool ${pair[1]}", "0s"]
   }
 
-  # Count real probe samples, not repeated evaluations of the last sample.
-  uptime = { for name, check in local.checks : "down_${name}" => [
+  # Probe period is five minutes. Mixed or insufficient samples emit no data,
+  # so KeepLast cannot declare a recovery after a single good sample.
+  probe_window = { for name in keys(local.checks) :
+    name => "probe_success{job=\"luna-${name}\"}[10m]"
+  }
+  uptime = { for name, samples in local.probe_window : "down_${name}" => [
     "P1", "Kiểm tra ${name} không đạt",
-    "(max_over_time(probe_success{job=\"luna-${name}\"}[11m]) == bool 0) and (count_over_time(probe_success{job=\"luna-${name}\"}[11m]) >= 2)", "0s"
+    "(max_over_time(${samples}) == bool 0) and (count_over_time(${samples}) >= 2) and (changes(${samples}) == 0)", "0s"
   ] }
   missing = { for name, check in local.checks : "missing_${name}" => [
     "P2", "Mất probe ${name} trong 15 phút",

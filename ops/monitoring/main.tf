@@ -9,7 +9,7 @@ variable "email" {
   sensitive = true
   default   = ""
   validation {
-    condition     = var.email == "" || can(regex("^[^@ ,]+@[^@ ,]+[.][^@ ,]+$", var.email))
+    condition     = var.email == "" || can(regex("^[^@,;[:space:]]+@[^@,;[:space:]]+[.][^@,;[:space:]]+$", var.email))
     error_message = "Use one verified recipient or leave blank for a paused setup."
   }
 }

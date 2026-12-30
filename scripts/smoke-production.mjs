@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHmac, randomUUID } from "node:crypto";
 import { setTimeout as sleep } from "node:timers/promises";
 import { pathToFileURL } from "node:url";
 import { requireSha } from "./cd/artifact.mjs";
@@ -16,7 +16,14 @@ export async function smoke(sha, request = fetch, wait = sleep, report = console
   let token;
   async function call(path, method = "GET", payload) {
     const headers = { Origin: origin, "Cache-Control": "no-cache" };
-    if (process.env.OBS_PROBE_KEY && method !== "OPTIONS") headers["X-Luna-Probe"] = process.env.OBS_PROBE_KEY;
+    const secret = process.env.OBS_PROBE_KEY;
+    if (secret && secret.length >= 32 && method !== "OPTIONS" && path.startsWith(prefix)) {
+      const at = Date.now();
+      const signature = createHmac("sha256", secret)
+        .update([at, method, path.slice(prefix.length)].join(":"))
+        .digest("hex");
+      headers["X-Luna-Probe"] = at + "." + signature;
+    }
     if (token) headers.Authorization = "Bearer " + token;
     if (payload) headers["Content-Type"] = "application/json";
     if (method === "OPTIONS") {

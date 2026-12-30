@@ -1,3 +1,4 @@
+import { createHmac } from "node:crypto";
 import { notify } from "../scripts/notify-release.js";
 import { afterEach, expect, it, vi } from "vitest";
 import {
@@ -16,13 +17,13 @@ import { jsonError } from "../src/server/http/errors.js";
 
 const env = {
   APP_ENV: "production",
-  CONTEXT: "production",
   SITE_NAME: "tanhchatbot",
   OBS_ENABLED: "true",
   LOKI_USER_ID: "1234567",
   LOKI_WRITE_TOKEN: "fake-write-only-key",
   LOKI_PUSH_URL: "https://logs-prod-test.grafana.net/loki/api/v1/push"
 };
+const deploy = { id: "test", context: "production", published: true };
 const secret = "private-token-0900000000@example.invalid";
 afterEach(() => {
   vi.restoreAllMocks();
@@ -215,7 +216,10 @@ it("keeps production separate, validates the synthetic marker and drops request 
     metrics()?.turn(true, 0);
     return Response.json({ user: secret });
   });
-  for (const marker of ["forged", secret]) {
+  const sign = (at: number, name: string) =>
+    at + "." + createHmac("sha256", secret).update([at, "POST", name].join(":")).digest("hex");
+  const valid = sign(Date.now(), "chat");
+  for (const marker of ["forged", secret, sign(Date.now() - 61_000,"chat"), sign(Date.now(),"events"), valid]) {
     const waits: Promise<unknown>[] = [];
     const response = await run(
       new Request("https://test.invalid/?q=" + secret, {
@@ -224,6 +228,7 @@ it("keeps production separate, validates the synthetic marker and drops request 
         body: secret
       }),
       {
+        deploy,
         waitUntil: (p) => {
           waits.push(p);
         }
@@ -235,12 +240,18 @@ it("keeps production separate, validates the synthetic marker and drops request 
     expect(body).not.toContain(secret);
     expect(JSON.parse(JSON.parse(body).streams[0].values[0][1])).toMatchObject({
       route: "replay",
-      synthetic: marker === secret
+      synthetic: marker === valid
     });
   }
-  vi.stubEnv("CONTEXT", "deploy-preview");
-  await run(new Request("https://test.invalid/"));
-  expect(send).toHaveBeenCalledTimes(2);
+  // Even an inherited production env flag cannot opt an unpublished deploy in.
+  vi.stubEnv("CONTEXT", "production");
+  const request = new Request("https://test.invalid/");
+  await run(request);
+  const waitUntil = vi.fn();
+  await run(request, { deploy: { ...deploy, context: "deploy-preview" }, waitUntil });
+  await run(request, { deploy: { ...deploy, published: false }, waitUntil });
+  expect(waitUntil).not.toHaveBeenCalled();
+  expect(send).toHaveBeenCalledTimes(5);
 });
 
 it("never blocks on telemetry or turns a sink failure into a customer failure", async () => {
@@ -306,7 +317,7 @@ it("ignores disabled instrumentation and prevents cross-request leakage during c
   for (const [k, v] of Object.entries(env)) vi.stubEnv(k, v);
   const waitUntil = vi.fn();
   vi.stubEnv("OBS_ENABLED", "false");
-  await run(new Request("https://test.invalid/"), { waitUntil });
+  await run(new Request("https://test.invalid/"), { deploy, waitUntil });
   expect(waitUntil).not.toHaveBeenCalled();
   const response = await capture(async () => new Response("", { status: 403 }));
   expect(response.events).toHaveLength(1);

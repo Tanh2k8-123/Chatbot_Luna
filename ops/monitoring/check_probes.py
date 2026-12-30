@@ -31,13 +31,17 @@ def main():
         down, missing = rules["down_" + name]["expr"], rules["missing_" + name]["expr"]
         tests.append({
             "interval": "5m",
-            "input_series": [{"series": "probe_success" + selector, "values": "0 0 1 1"}],
+            "input_series": [{"series": "probe_success" + selector, "values": "1 0 0 1 0 1 1"}],
             "promql_expr_test": [
                 {"expr": down, "eval_time": "4m", "exp_samples": []},
-                {"expr": down, "eval_time": "5m", "exp_samples": [{"labels": selector, "value": 1}]},
-                {"expr": down, "eval_time": "15m", "exp_samples": [{"labels": selector, "value": 0}]},
+                {"expr": down, "eval_time": "5m", "exp_samples": []},
+                {"expr": down, "eval_time": "10m", "exp_samples": [{"labels": selector, "value": 1}]},
+                {"expr": down, "eval_time": "15m", "exp_samples": []},
+                {"expr": down, "eval_time": "20m", "exp_samples": []},
+                {"expr": down, "eval_time": "25m", "exp_samples": []},
+                {"expr": down, "eval_time": "30m", "exp_samples": [{"labels": selector, "value": 0}]},
                 {"expr": missing, "eval_time": "15m", "exp_samples": [{"labels": "{}", "value": 0}]},
-                {"expr": missing, "eval_time": "31m", "exp_samples": [{"labels": "{}", "value": 1}]},
+                {"expr": missing, "eval_time": "46m", "exp_samples": [{"labels": "{}", "value": 1}]},
             ],
         })
     with TemporaryDirectory() as temp:

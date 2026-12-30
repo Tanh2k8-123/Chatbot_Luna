@@ -62,3 +62,18 @@ run "all_enabled" {
     error_message = "Each active rule needs an explicit destination."
   }
 }
+
+run "reject_list_of_recipients" {
+  command = plan
+  variables { email = "one@example.invalid;two@example.invalid" }
+  expect_failures = [var.email]
+}
+
+run "reject_alerts_without_probes" {
+  command = plan
+  variables {
+    enable_alerts = true
+    email         = "operator@example.invalid"
+  }
+  expect_failures = [grafana_rule_group.luna]
+}

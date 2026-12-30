@@ -1,4 +1,4 @@
-import { timingSafeEqual } from "node:crypto";
+import { createHmac, timingSafeEqual } from "node:crypto";
 import type { Context } from "@netlify/functions";
 import {
   createLokiSink,
@@ -7,22 +7,27 @@ import {
   type Sink
 } from "../../platform/observability/index.js";
 
-function isProbe(request: Request) {
+// This marker affects metrics only. It never grants access or bypasses rate limits.
+function isProbe(request: Request, endpoint: Endpoint) {
   const secret = process.env.OBS_PROBE_KEY;
   const value = request.headers.get("x-luna-probe");
-  if (!secret || secret.length < 32 || !value || value.length > 256) return false;
-  const a = Buffer.from(secret),
-    b = Buffer.from(value);
-  return a.length === b.length && timingSafeEqual(a, b);
+  if (!secret || secret.length < 32 || !value || value.length > 80) return false;
+  const parts = /^(\d{13})\.([a-f0-9]{64})$/.exec(value);
+  if (!parts || Math.abs(Date.now() - Number(parts[1])) > 60_000) return false;
+  const expected = createHmac("sha256", secret)
+    .update([parts[1], request.method, endpoint].join(":"))
+    .digest();
+  return timingSafeEqual(expected, Buffer.from(parts[2]!, "hex"));
 }
 
 export function observe(endpoint: Endpoint, handler: (req: Request) => Promise<Response>) {
-  return (request: Request, context?: Pick<Context, "waitUntil">): Promise<Response> => {
+  return (request: Request, context?: Pick<Context, "waitUntil" | "deploy">): Promise<Response> => {
     const env = process.env;
     if (
       env.APP_ENV !== "production" ||
       env.SITE_NAME !== "tanhchatbot" ||
-      env.CONTEXT !== "production" ||
+      context?.deploy?.context !== "production" ||
+      context.deploy.published !== true ||
       !["local", "true"].includes(env.OBS_ENABLED ?? "")
     )
       return handler(request);
@@ -43,8 +48,8 @@ export function observe(endpoint: Endpoint, handler: (req: Request) => Promise<R
       request.method,
       () => handler(request),
       sink ?? local,
-      (work) => context?.waitUntil(work),
-      isProbe(request),
+      (work) => context.waitUntil(work),
+      isProbe(request, endpoint),
       Boolean(sink)
     );
   };
