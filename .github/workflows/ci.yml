@@ -133,6 +133,8 @@ jobs:
 
   deploy-production:
     name: Luna production
+    outputs:
+      release_state: ${{ steps.publish.outputs.release_state }}
     needs: [verify-offline, e2e]
     if: >-
       github.event_name == 'push' &&
@@ -168,10 +170,45 @@ jobs:
           artifact-ids: ${{ needs.verify-offline.outputs.artifact }}
           merge-multiple: true
       - name: Publish, verify production identity and run smoke tests
+        id: publish
         env:
+          OBS_PROBE_KEY: ${{ secrets.OBS_PROBE_KEY }}
           CD_ENABLED: ${{ vars.CD_ENABLED }}
           NETLIFY_SITE_ID: ${{ vars.NETLIFY_SITE_ID }}
           NETLIFY_AUTH_TOKEN: ${{ secrets.NETLIFY_AUTH_TOKEN }}
           GH_TOKEN: ${{ github.token }}
           ARTIFACT_DIGEST: ${{ needs.verify-offline.outputs.digest }}
         run: node scripts/cd/deploy.mjs
+
+  report-release:
+    name: Report CI/CD health
+    needs: [verify-offline, e2e, deploy-production]
+    if: >-
+      always() && github.event_name == 'push' &&
+      github.repository == 'Tanh2k8-123/Chatbot_Luna' &&
+      github.ref == 'refs/heads/main' &&
+      vars.OBS_RELEASE_ENABLED == 'true'
+    environment: monitoring
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts
+      - name: Send sanitized outcome
+        env:
+          OBS_ENABLED: "true"
+          LOKI_PUSH_URL: ${{ vars.LOKI_PUSH_URL }}
+          LOKI_USER_ID: ${{ vars.LOKI_USER_ID }}
+          LOKI_WRITE_TOKEN: ${{ secrets.LOKI_WRITE_TOKEN }}
+          OFFLINE_RESULT: ${{ needs.verify-offline.result }}
+          E2E_RESULT: ${{ needs.e2e.result }}
+          DEPLOY_RESULT: ${{ needs.deploy-production.result }}
+          RELEASE_STATE: ${{ needs.deploy-production.outputs.release_state }}
+        run: node --import tsx scripts/notify-release.ts

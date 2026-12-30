@@ -1,3 +1,4 @@
+import { createHmac } from "node:crypto";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from "node:fs";
@@ -145,5 +146,31 @@ test("wrong version fails before session creation, bad prices or replay always r
     const api = mockApi(bad);
     await assert.rejects(smoke(sha, api.fetch), /Smoke failed/);
     assert.equal(api.revoked, bad.version ? 0 : 1);
+  }
+});
+
+test("smoke request markers are short-lived, endpoint-bound and never send the shared key", async () => {
+  const api = mockApi();
+  const key = "local-only-test-marker".repeat(2);
+  const prior = process.env.OBS_PROBE_KEY;
+  process.env.OBS_PROBE_KEY = key;
+  try {
+    await smoke(sha, async (url, options) => {
+      const path = new URL(url).pathname;
+      const marker = options.headers["X-Luna-Probe"];
+      assert.equal(JSON.stringify(options).includes(key), false);
+      if (path.startsWith("/.netlify/functions/") && options.method !== "OPTIONS") {
+        const [at, signature] = marker.split(".");
+        assert.ok(Math.abs(Date.now() - Number(at)) < 60000);
+        assert.equal(signature, createHmac("sha256", key)
+          .update([at, options.method, path.split("/").at(-1)].join(":")).digest("hex"));
+      } else {
+        assert.equal(marker, undefined);
+      }
+      return api.fetch(url, options);
+    }, async () => {}, () => {});
+  } finally {
+    if (prior === undefined) delete process.env.OBS_PROBE_KEY;
+    else process.env.OBS_PROBE_KEY = prior;
   }
 });

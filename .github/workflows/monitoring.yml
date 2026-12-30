@@ -1,0 +1,65 @@
+name: Luna monitoring configuration
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "ops/monitoring/**"
+      - "src/platform/observability/**"
+      - "src/server/http/observe.ts"
+      - "scripts/notify-release.ts"
+      - ".github/workflows/monitoring.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  monitoring:
+    name: Luna monitoring checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      TF_IN_AUTOMATION: "1"
+      CHECKPOINT_DISABLE: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Verify pinned test tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          fetch_tool() {
+            curl --fail --location --silent --show-error --retry 3 --max-time 90 "$1" -o "$2"
+            echo "$3  $2" | sha256sum --check -
+          }
+          fetch_tool https://releases.hashicorp.com/terraform/1.12.2/terraform_1.12.2_linux_amd64.zip terraform.zip 1eaed12ca41fcfe094da3d76a7e9aa0639ad3409c43be0103ee9f5a1ff4b7437
+          fetch_tool https://github.com/prometheus/prometheus/releases/download/v3.17.0/prometheus-3.17.0.linux-amd64.tar.gz prometheus.tar.gz 9a73a05033c76ccec9dba2285eabdd897d347186908fa79417356f915fdb9427
+          fetch_tool https://github.com/grafana/loki/releases/download/v3.7.11/loki-linux-amd64.zip loki.zip 85063c20203a7c1f24c2eaab3b057ae088a849118a1ee7828351785ce195af79
+          mkdir -p luna-tools
+          unzip -q terraform.zip terraform -d luna-tools
+          unzip -q loki.zip loki-linux-amd64 -d luna-tools
+          tar -xzf prometheus.tar.gz --strip-components=1 -C luna-tools prometheus-3.17.0.linux-amd64/promtool
+          chmod +x luna-tools/{terraform,loki-linux-amd64,promtool}
+          echo "$RUNNER_TEMP/luna-tools" >> "$GITHUB_PATH"
+      - name: Check Terraform, default-off controls, dashboard and probe transitions
+        working-directory: ops/monitoring
+        run: |
+          terraform init -backend=false -input=false -lockfile=readonly
+          terraform fmt -check -recursive
+          terraform validate
+          terraform test
+          python3 export_dashboard.py --check
+          python3 check_probes.py
+      - name: Test LogQL on a disposable Loki instance
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP"
+          loki-linux-amd64 -config.file="$GITHUB_WORKSPACE/ops/monitoring/tests/loki.yaml" -log.level=warn &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          curl --silent --fail --retry 20 --retry-connrefused --retry-delay 2 --max-time 3 http://127.0.0.1:13201/ready
+          python3 "$GITHUB_WORKSPACE/ops/monitoring/check_local.py"

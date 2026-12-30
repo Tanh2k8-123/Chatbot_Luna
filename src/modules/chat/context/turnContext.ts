@@ -1,3 +1,4 @@
+import { metrics } from "../../../platform/observability/index.js";
 import type { AppConfig } from "../../../platform/config/index.js";
 import type { LlmAttemptRecord, LlmUsageSummary } from "../../../platform/llm/index.js";
 import type { CatalogService } from "../../catalog/index.js";
@@ -181,6 +182,7 @@ export class TurnContext {
       return this.inflightCatalogPromise;
     }
 
+    metrics()?.catalogResult("source_error");
     if (this.catalogStateOverride === "timeout_no_valid_cache") {
       this.cachedCatalogResult = { ok: false, code: "CATALOG_UNAVAILABLE" };
       return this.cachedCatalogResult;
@@ -188,6 +190,7 @@ export class TurnContext {
 
     const rem = this.remainingMs();
     if (rem < 100) {
+      metrics()?.catalogResult("deadline");
       this.cachedCatalogResult = { ok: false, code: "TURN_TIMEOUT" };
       return this.cachedCatalogResult;
     }
@@ -202,6 +205,7 @@ export class TurnContext {
         requireFreshPrice: true
       });
       if (!res.ok) {
+        metrics()?.catalogResult(res.reason);
         const out: CatalogLoadOutcome = {
           ok: false,
           code: res.reason === "timeout" && this.remainingMs() < 100 ? "TURN_TIMEOUT" : "CATALOG_UNAVAILABLE"
@@ -209,6 +213,7 @@ export class TurnContext {
         this.cachedCatalogResult = out;
         return out;
       }
+      metrics()?.catalogResult("ok");
       for (const p of res.snapshot.products) {
         this.preservedCatalogIds.add(p.product_id);
       }

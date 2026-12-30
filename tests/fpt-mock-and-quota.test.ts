@@ -266,6 +266,10 @@ describe("FPT DeepSeek mock contract, PII redaction, error recovery & shared Pos
     const row = (await db.query<{ unreconciled_count: number; reserved_cost_usd: number }>(
       "SELECT unreconciled_count, reserved_cost_usd FROM usage_daily"
     )).rows[0];
+    expect(await repo.dailySnapshot()).toMatchObject({
+      reserved_requests: 1, actual_requests: 1, unreconciled_count: 1,
+      reserved_cost_usd: 0.01, actual_cost_usd: 0
+    });
     expect(row?.unreconciled_count).toBe(1);
     expect(Number(row?.reserved_cost_usd)).toBeGreaterThan(0);
   });

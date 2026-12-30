@@ -1,0 +1,7 @@
+# Copy to stack.tfvars. Use data source UIDs from your own Grafana Cloud stack.
+loki_uid          = "replace-with-logs-uid"
+prometheus_uid    = "replace-with-metrics-uid"
+probe             = "Singapore"
+enable_checks     = false
+enable_alerts     = false
+enable_log_alerts = false

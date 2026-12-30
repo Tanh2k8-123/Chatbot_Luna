@@ -1,5 +1,7 @@
 # Luna Chatbot MVP
 
+[Monitoring và cảnh báo](ops/monitoring/README.md) · [Dashboard Grafana](ops/monitoring/dashboard.import.json) · [Kế hoạch và ngưỡng](docs/MONITORING_ALERTING_PLAN.md)
+
 [CI/CD và quy trình quay lui Site B](docs/CD_RUNBOOK.md) · [Kế hoạch triển khai](docs/CD_PLAN.md)
 
 **Backend Modular Monolith** · [Sơ đồ, trách nhiệm từng module và kế hoạch chuyển đổi](docs/MODULAR_MONOLITH_PLAN.md) · [Quy tắc sửa mã và kiểm tra](docs/ARCHITECTURE_DECISIONS.md#3-modular-monolith)
