@@ -1,3 +1,4 @@
+import { metrics, type Quota } from "../observability/index.js";
 import { z } from "zod";
 import { DEFAULT_FPT_BASE_URL, DEFAULT_FPT_MODEL, type AppConfig } from "../config/index.js";
 import type { QuotaLedger } from "./repository.js";
@@ -581,7 +582,18 @@ export const AGENT_STEP_JSON_SCHEMA = {
   }
 } as const;
 
+type StructuredCall<T> = {
+  stage: "analyze" | "synthesize" | "agent_step_1" | "agent_step_2";
+  attemptNumber: number;
+  messages: Array<{ role: string; content: string }>;
+  schemaName: string;
+  schema: Record<string, unknown>;
+  validator: z.ZodType<T, z.ZodTypeDef, unknown>;
+  remainingMs: number;
+};
+
 export interface FptClientOptions {
+  quotaSnapshot?: () => Promise<Quota | null>;
   config: AppConfig;
   quota?: Pick<QuotaLedger, "reserveLlmQuota" | "reconcileLlmQuota">;
   fetchImpl?: typeof fetch;
@@ -773,15 +785,25 @@ export class FptDeepSeekClient {
     });
   }
 
-  private async callStructured<T>(params: {
-    stage: "analyze" | "synthesize" | "agent_step_1" | "agent_step_2";
-    attemptNumber: number;
-    messages: Array<{ role: string; content: string }>;
-    schemaName: string;
-    schema: Record<string, unknown>;
-    validator: z.ZodType<T, z.ZodTypeDef, unknown>;
-    remainingMs: number;
-  }): Promise<LlmCallOutcome<T>> {
+  private async callStructured<T>(params: StructuredCall<T>): Promise<LlmCallOutcome<T>> {
+    const stats = metrics();
+    let sent = false;
+    const started = performance.now();
+    let attempt: LlmAttemptRecord | undefined;
+    try {
+      const result = await this.performCall(params, () => { sent = true; });
+      attempt = result.attempt;
+      return result;
+    } finally {
+      stats?.attempt(attempt ?? {
+        stage: params.stage, status: "exception", latency_ms: performance.now() - started
+      }, sent, this.opts.quotaSnapshot);
+    }
+  }
+
+  private async performCall<T>(
+    params: StructuredCall<T>, markSent: () => void
+  ): Promise<LlmCallOutcome<T>> {
     const c = this.opts.config;
     const started = performance.now();
     const nowMs = Date.now();
@@ -931,6 +953,7 @@ export class FptDeepSeekClient {
     const endpoint = `${c.llmBaseUrl.replace(/\/+$/, "")}/chat/completions`;
     let res: Response;
     try {
+      markSent();
       res = await this.fetchImpl(endpoint, {
         method: "POST",
         headers: {

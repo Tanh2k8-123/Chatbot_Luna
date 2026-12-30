@@ -1,3 +1,4 @@
+import { metrics } from "../../platform/observability/index.js";
 import crypto from "node:crypto";
 import type {
   ApiErrorBody,
@@ -423,6 +424,7 @@ export class LunaChatEngine {
     ctx.routeReason = routeDecision.reason;
 
     if (routeDecision.route === "single_agent" && suppressedDontKnowField === null) {
+      metrics()?.startAgent();
       const agentRegistry = new EvidenceRegistry();
       const agentRes = await runBoundedSingleAgent({
         rawMsg,
@@ -468,6 +470,7 @@ export class LunaChatEngine {
       }
 
       // Single Agent fell back cleanly to M1 in the SAME TurnContext (NO budget reset, NO recursive handleTurn!)
+      metrics()?.fallbackToDirect(agentRes.reason);
       ctx.agentFallbackReason = agentRes.reason;
       ctx.route = "single_agent_fallback_m1";
       if (!snapshot && agentRes.snapshot) {

@@ -1,3 +1,4 @@
+import { metrics } from "../../platform/observability/index.js";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import type { CatalogSnapshot } from "../../contracts/index.js";
@@ -121,19 +122,34 @@ export class CatalogService {
     }
 
     this.inflightFetch = (async () => {
-      const res = await this.fetchImpl(url, {
-        method: "GET",
-        headers: { Accept: "application/json" },
-        signal: AbortSignal.timeout(Math.max(1, Math.floor(timeoutMs))),
-        redirect: "follow"
-      });
-      if (!res.ok) {
-        throw new Error(`CATALOG_HTTP_${res.status}`);
+      const started = performance.now();
+      let status = 0;
+      let outcome: "ok" | "http" | "invalid" | "network" | "timeout" = "network";
+      let normalized: CatalogSnapshot;
+      try {
+        const res = await this.fetchImpl(url, {
+          method: "GET",
+          headers: { Accept: "application/json" },
+          signal: AbortSignal.timeout(Math.max(1, Math.floor(timeoutMs))),
+          redirect: "follow"
+        });
+        status = res.status;
+        if (!res.ok) {
+          outcome = "http";
+          throw new Error(`CATALOG_HTTP_${res.status}`);
+        }
+        outcome = "invalid";
+        const raw = (await res.json()) as RawFeedPayload;
+        normalized = validateCatalogSnapshot(
+          normalizeCatalogFeed(raw, url, now.toISOString())
+        );
+        outcome = "ok";
+      } catch (error) {
+        if (error instanceof Error && ["AbortError", "TimeoutError"].includes(error.name)) outcome = "timeout";
+        throw error;
+      } finally {
+        metrics()?.catalogFetch(outcome, status, performance.now() - started);
       }
-      const raw = (await res.json()) as RawFeedPayload;
-      const normalized = validateCatalogSnapshot(
-        normalizeCatalogFeed(raw, url, now.toISOString())
-      );
       this.memorySnapshot = normalized;
       if (this.snapshots) {
         await this.snapshots.saveCatalogSnapshotAtomic(normalized).catch(() => undefined);

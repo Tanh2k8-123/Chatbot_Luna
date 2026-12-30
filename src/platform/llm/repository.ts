@@ -15,6 +15,20 @@ function toIsoDate(date: Date): string {
 export class QuotaLedger {
   constructor(private readonly db: Database) {}
 
+  async dailySnapshot(now = new Date()) {
+    const day = toIsoDate(now);
+    const { rows } = await this.db.query<{
+      reserved_requests: number; actual_requests: number; reserved_cost_usd: number;
+      actual_cost_usd: number; actual_input_tokens: number; actual_output_tokens: number;
+      unreconciled_count: number;
+    }>(
+      "SELECT reserved_requests, actual_requests, reserved_cost_usd, actual_cost_usd, " +
+      "actual_input_tokens, actual_output_tokens, unreconciled_count FROM usage_daily WHERE day = $1::date",
+      [day]
+    );
+    return rows[0] ? { day, ...rows[0] } : null;
+  }
+
   async reserveLlmQuota(params: {
     estimatedInputTokens: number;
     maxOutputTokens: number;

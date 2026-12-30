@@ -16,6 +16,7 @@ export async function smoke(sha, request = fetch, wait = sleep, report = console
   let token;
   async function call(path, method = "GET", payload) {
     const headers = { Origin: origin, "Cache-Control": "no-cache" };
+    if (process.env.OBS_PROBE_KEY && method !== "OPTIONS") headers["X-Luna-Probe"] = process.env.OBS_PROBE_KEY;
     if (token) headers.Authorization = "Bearer " + token;
     if (payload) headers["Content-Type"] = "application/json";
     if (method === "OPTIONS") {

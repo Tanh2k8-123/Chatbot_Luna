@@ -120,6 +120,7 @@ async function main() {
   log("## Luna production · run " + env.GITHUB_RUN_ID + " · " + requireSha(env.GITHUB_SHA));
   try {
     const outcome = await release(env, io);
+    if (env.GITHUB_OUTPUT) appendFileSync(env.GITHUB_OUTPUT, "release_state=" + outcome + "\n");
     if (outcome === "superseded") log("No release for this run.");
   } catch (error) {
     // Never echo CLI stderr, response bodies, auth headers or malformed JSON.

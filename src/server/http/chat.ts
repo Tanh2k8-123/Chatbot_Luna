@@ -1,3 +1,4 @@
+import { metrics } from "../../platform/observability/index.js";
 import { z } from "zod";
 import { createRequestId } from "../../modules/chat/index.js";
 import { hashSessionToken } from "../../modules/conversation/index.js";
@@ -132,6 +133,9 @@ export function createChatHandler(runtime: Dependencies): (request: Request) => 
       body: validated.data,
       overrides: runtime.overrides
     });
+
+    metrics()?.turn(Boolean(result.replayed), result.metrics?.model_retries ?? 0);
+    if ("code" in result.body) metrics()?.error(result.body.code);
 
     logSafeEvent("chat_turn", {
       request_id: requestId,
