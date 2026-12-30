@@ -1,5 +1,7 @@
 # Luna Chatbot MVP
 
+[CI/CD và quy trình quay lui Site B](docs/CD_RUNBOOK.md) · [Kế hoạch triển khai](docs/CD_PLAN.md)
+
 **Backend Modular Monolith** · [Sơ đồ, trách nhiệm từng module và kế hoạch chuyển đổi](docs/MODULAR_MONOLITH_PLAN.md) · [Quy tắc sửa mã và kiểm tra](docs/ARCHITECTURE_DECISIONS.md#3-modular-monolith)
 
 **Bản nâng cấp Single Agent** · [Hướng dẫn chạy thử, đối chứng M1/M2 và quay lui](docs/SINGLE_AGENT.md). Site Netlify `tanhchatbot` ưu tiên M2 khi đã bật DeepSeek qua FPT. Đặt `SINGLE_AGENT_ENABLED=false` để dùng M1. Chạy `npm run benchmark:m1-m2` để thử cả hai chế độ ngoại tuyến.

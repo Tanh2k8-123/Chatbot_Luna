@@ -20,6 +20,7 @@
     "test:evals": "tsx scripts/run-evals.ts",
     "benchmark:m1-m2": "tsx scripts/benchmark-m1-m2.ts",
     "test:bundles": "python tests/function_bundles.py",
+    "test:cd": "node --test tests/cd.test.mjs",
     "test:e2e": "python tests/e2e/run_playwright_e2e.py",
     "test": "npm run test:g0:py && npm run test:g0:node && npm run test:unit && npm run test:evals",
     "check:boundaries": "tsx scripts/check-boundaries.ts",

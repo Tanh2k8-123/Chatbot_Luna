@@ -1,0 +1,12 @@
+{
+  "name": "luna-deploy-tools",
+  "private": true,
+  "dependencies": {
+    "netlify-cli": "27.33.0"
+  },
+  "overrides": {
+    "glob": "14.0.9",
+    "minimatch": "11.0.27",
+    "tar": "8.2.3"
+  }
+}

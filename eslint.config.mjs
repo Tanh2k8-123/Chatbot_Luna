@@ -16,7 +16,7 @@ export default tseslint.config(
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
-    files: ["src/**/*.ts", "netlify/**/*.ts", "scripts/**/*.ts", "tests/**/*.ts"],
+    files: ["src/**/*.ts", "netlify/**/*.ts", "scripts/**/*.{ts,mjs}", "tests/**/*.{ts,mjs}"],
     languageOptions: {
       globals: {
         ...globals.node
